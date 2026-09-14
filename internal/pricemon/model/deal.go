@@ -11,21 +11,12 @@ type Deal struct {
 	ActualAt     time.Time
 }
 
-type BestPair struct {
-	ItemID         int64
-	BuyPlatformID  int64
-	SellPlatformID int64
-	BuyPrice       int64
-	SellPrice      int64
-	ActualAt       time.Time
+func (d Deal) Profit() int64 {
+	return d.SellPrice - d.BuyPrice
 }
 
-func (p BestPair) Profit() int64 {
-	return p.SellPrice - p.BuyPrice
-}
-
-func FindBestPair(itemID int64, offers []PlatformOffer) (BestPair, bool) {
-	var best BestPair
+func FindBestDeal(item Item, offers []PlatformOffer) (Deal, bool) {
+	var best Deal
 	found := false
 
 	for _, ask := range offers {
@@ -34,29 +25,29 @@ func FindBestPair(itemID int64, offers []PlatformOffer) (BestPair, bool) {
 		}
 
 		for _, bid := range offers {
-			if bid.Side != SideBuy || bid.PlatformID == ask.PlatformID {
+			if bid.Side != SideBuy || bid.Platform.ID == ask.Platform.ID {
 				continue
 			}
 
-			pair := BestPair{
-				ItemID:         itemID,
-				BuyPlatformID:  ask.PlatformID,
-				SellPlatformID: bid.PlatformID,
-				BuyPrice:       ask.Price,
-				SellPrice:      bid.Price,
-				ActualAt:       ask.UpdatedAt,
+			deal := Deal{
+				Item:         item,
+				BuyPlatform:  ask.Platform,
+				SellPlatform: bid.Platform,
+				BuyPrice:     ask.Price,
+				SellPrice:    bid.Price,
+				ActualAt:     ask.UpdatedAt,
 			}
-			if bid.UpdatedAt.Before(pair.ActualAt) {
-				pair.ActualAt = bid.UpdatedAt
+			if bid.UpdatedAt.Before(deal.ActualAt) {
+				deal.ActualAt = bid.UpdatedAt
 			}
-			if pair.Profit() <= 0 {
+			if deal.Profit() <= 0 {
 				continue
 			}
-			if found && pair.Profit() <= best.Profit() {
+			if found && deal.Profit() <= best.Profit() {
 				continue
 			}
 
-			best = pair
+			best = deal
 			found = true
 		}
 	}

@@ -59,45 +59,46 @@ func classify(err error) error {
 	}
 }
 
-func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) error {
-	if err := q.LockItem(ctx, itemID); err != nil {
-		return fmt.Errorf("lock item: %w", err)
+func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) (model.Deal, bool, error) {
+	name, err := q.LockItem(ctx, itemID)
+	if err != nil {
+		return model.Deal{}, false, fmt.Errorf("lock item: %w", err)
 	}
 
 	rows, err := q.ListOffersOfItem(ctx, itemID)
 	if err != nil {
-		return fmt.Errorf("list offers of item: %w", err)
+		return model.Deal{}, false, fmt.Errorf("list offers of item: %w", err)
 	}
 
 	offers := make([]model.PlatformOffer, 0, len(rows))
 	for _, row := range rows {
 		offers = append(offers, model.PlatformOffer{
-			PlatformID: row.PlatformID,
-			Side:       model.Side(row.Side),
-			Price:      row.Price,
-			UpdatedAt:  row.UpdatedAt.Time,
+			Platform:  model.Platform{ID: row.PlatformID, Name: row.PlatformName},
+			Side:      model.Side(row.Side),
+			Price:     row.Price,
+			UpdatedAt: row.UpdatedAt.Time,
 		})
 	}
 
-	pair, found := model.FindBestPair(itemID, offers)
+	deal, found := model.FindBestDeal(model.Item{ID: itemID, Name: name}, offers)
 	if !found {
 		if err := q.DeleteBestDeal(ctx, itemID); err != nil {
-			return fmt.Errorf("delete best deal: %w", err)
+			return model.Deal{}, false, fmt.Errorf("delete best deal: %w", err)
 		}
-		return nil
+		return model.Deal{}, false, nil
 	}
 
-	err = q.UpsertBestDeal(ctx, db.UpsertBestDealParams{
-		ItemID:         pair.ItemID,
-		BuyPlatformID:  pair.BuyPlatformID,
-		SellPlatformID: pair.SellPlatformID,
-		BuyPrice:       pair.BuyPrice,
-		SellPrice:      pair.SellPrice,
-		ActualAt:       pgtype.Timestamptz{Time: pair.ActualAt, Valid: true},
+	affected, err := q.UpsertBestDeal(ctx, db.UpsertBestDealParams{
+		ItemID:         deal.Item.ID,
+		BuyPlatformID:  deal.BuyPlatform.ID,
+		SellPlatformID: deal.SellPlatform.ID,
+		BuyPrice:       deal.BuyPrice,
+		SellPrice:      deal.SellPrice,
+		ActualAt:       pgtype.Timestamptz{Time: deal.ActualAt, Valid: true},
 	})
 	if err != nil {
-		return fmt.Errorf("upsert best deal: %w", err)
+		return model.Deal{}, false, fmt.Errorf("upsert best deal: %w", err)
 	}
 
-	return nil
+	return deal, affected > 0, nil
 }

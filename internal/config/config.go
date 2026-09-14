@@ -14,6 +14,11 @@ type DB struct {
 	MigrateOnStart string `env:"DATABASE_MIGRATE,required"`
 }
 
+type Kafka struct {
+	Brokers    []string `env:"KAFKA_BROKERS,required" envSeparator:","`
+	DealsTopic string   `env:"KAFKA_DEALS_TOPIC" envDefault:"deals"`
+}
+
 type Service struct {
 	Token string `env:"SERVICE_TOKEN,required"`
 }

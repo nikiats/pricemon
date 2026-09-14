@@ -43,16 +43,24 @@ func (q *Queries) DeleteOffer(ctx context.Context, arg DeleteOfferParams) (int64
 }
 
 const listOffersOfItem = `-- name: ListOffersOfItem :many
-SELECT platform_id, side, price, updated_at FROM offers
-WHERE item_id = $1
-ORDER BY platform_id, side
+SELECT
+    offers.platform_id,
+    platforms.name AS platform_name,
+    offers.side,
+    offers.price,
+    offers.updated_at
+FROM offers
+JOIN platforms ON platforms.id = offers.platform_id
+WHERE offers.item_id = $1
+ORDER BY offers.platform_id, offers.side
 `
 
 type ListOffersOfItemRow struct {
-	PlatformID int64
-	Side       OfferSide
-	Price      int64
-	UpdatedAt  pgtype.Timestamptz
+	PlatformID   int64
+	PlatformName string
+	Side         OfferSide
+	Price        int64
+	UpdatedAt    pgtype.Timestamptz
 }
 
 func (q *Queries) ListOffersOfItem(ctx context.Context, itemID int64) ([]ListOffersOfItemRow, error) {
@@ -66,6 +74,7 @@ func (q *Queries) ListOffersOfItem(ctx context.Context, itemID int64) ([]ListOff
 		var i ListOffersOfItemRow
 		if err := rows.Scan(
 			&i.PlatformID,
+			&i.PlatformName,
 			&i.Side,
 			&i.Price,
 			&i.UpdatedAt,
@@ -80,18 +89,20 @@ func (q *Queries) ListOffersOfItem(ctx context.Context, itemID int64) ([]ListOff
 	return items, nil
 }
 
-const lockItem = `-- name: LockItem :exec
-SELECT id FROM items
+const lockItem = `-- name: LockItem :one
+SELECT name FROM items
 WHERE id = $1
 FOR UPDATE
 `
 
-func (q *Queries) LockItem(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, lockItem, id)
-	return err
+func (q *Queries) LockItem(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRow(ctx, lockItem, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
 }
 
-const upsertBestDeal = `-- name: UpsertBestDeal :exec
+const upsertBestDeal = `-- name: UpsertBestDeal :execrows
 INSERT INTO best_deals (item_id, buy_platform_id, sell_platform_id, buy_price, sell_price, actual_at)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (item_id) DO UPDATE
@@ -101,6 +112,8 @@ SET buy_platform_id  = EXCLUDED.buy_platform_id,
     sell_price       = EXCLUDED.sell_price,
     actual_at        = EXCLUDED.actual_at,
     updated_at       = now()
+WHERE (best_deals.buy_platform_id, best_deals.sell_platform_id, best_deals.buy_price, best_deals.sell_price, best_deals.actual_at)
+    IS DISTINCT FROM (EXCLUDED.buy_platform_id, EXCLUDED.sell_platform_id, EXCLUDED.buy_price, EXCLUDED.sell_price, EXCLUDED.actual_at)
 `
 
 type UpsertBestDealParams struct {
@@ -112,8 +125,8 @@ type UpsertBestDealParams struct {
 	ActualAt       pgtype.Timestamptz
 }
 
-func (q *Queries) UpsertBestDeal(ctx context.Context, arg UpsertBestDealParams) error {
-	_, err := q.db.Exec(ctx, upsertBestDeal,
+func (q *Queries) UpsertBestDeal(ctx context.Context, arg UpsertBestDealParams) (int64, error) {
+	result, err := q.db.Exec(ctx, upsertBestDeal,
 		arg.ItemID,
 		arg.BuyPlatformID,
 		arg.SellPlatformID,
@@ -121,7 +134,10 @@ func (q *Queries) UpsertBestDeal(ctx context.Context, arg UpsertBestDealParams) 
 		arg.SellPrice,
 		arg.ActualAt,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const upsertItem = `-- name: UpsertItem :one

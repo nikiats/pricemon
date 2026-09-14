@@ -17,17 +17,24 @@ WHERE platform_id = $1
   AND item_id = $2
   AND side = $3;
 
--- name: LockItem :exec
-SELECT id FROM items
+-- name: LockItem :one
+SELECT name FROM items
 WHERE id = $1
 FOR UPDATE;
 
 -- name: ListOffersOfItem :many
-SELECT platform_id, side, price, updated_at FROM offers
-WHERE item_id = $1
-ORDER BY platform_id, side;
+SELECT
+    offers.platform_id,
+    platforms.name AS platform_name,
+    offers.side,
+    offers.price,
+    offers.updated_at
+FROM offers
+JOIN platforms ON platforms.id = offers.platform_id
+WHERE offers.item_id = $1
+ORDER BY offers.platform_id, offers.side;
 
--- name: UpsertBestDeal :exec
+-- name: UpsertBestDeal :execrows
 INSERT INTO best_deals (item_id, buy_platform_id, sell_platform_id, buy_price, sell_price, actual_at)
 VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (item_id) DO UPDATE
@@ -36,7 +43,9 @@ SET buy_platform_id  = EXCLUDED.buy_platform_id,
     buy_price        = EXCLUDED.buy_price,
     sell_price       = EXCLUDED.sell_price,
     actual_at        = EXCLUDED.actual_at,
-    updated_at       = now();
+    updated_at       = now()
+WHERE (best_deals.buy_platform_id, best_deals.sell_platform_id, best_deals.buy_price, best_deals.sell_price, best_deals.actual_at)
+    IS DISTINCT FROM (EXCLUDED.buy_platform_id, EXCLUDED.sell_platform_id, EXCLUDED.buy_price, EXCLUDED.sell_price, EXCLUDED.actual_at);
 
 -- name: DeleteBestDeal :exec
 DELETE FROM best_deals

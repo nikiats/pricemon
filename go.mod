@@ -12,6 +12,8 @@ require (
 	golang.org/x/crypto v0.56.0
 )
 
+require github.com/segmentio/kafka-go v0.4.51
+
 require (
 	cel.dev/expr v0.25.2 // indirect
 	filippo.io/edwards25519 v1.2.0 // indirect

@@ -12,6 +12,7 @@ import (
 	"pricemon/internal/migration"
 	"pricemon/internal/pricemon/config"
 	"pricemon/internal/pricemon/handler"
+	"pricemon/internal/pricemon/publisher"
 	"pricemon/internal/pricemon/repository"
 	"pricemon/internal/pricemon/repository/migrations"
 	"pricemon/internal/pricemon/service"
@@ -45,7 +46,10 @@ func main() {
 		}
 	}
 
-	svc := service.New(repository.New(pool), []byte(cfg.Service.Token))
+	pub := publisher.New(cfg.Kafka.Brokers, cfg.Kafka.DealsTopic)
+	defer pub.Close()
+
+	svc := service.New(repository.New(pool), pub, []byte(cfg.Service.Token))
 	h := handler.New(svc)
 
 	mux := http.NewServeMux()

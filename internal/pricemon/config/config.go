@@ -7,6 +7,7 @@ import (
 type Config struct {
 	Server  config.Server
 	DB      config.DB
+	Kafka   config.Kafka
 	Service config.Service
 }
 
