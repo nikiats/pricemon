@@ -34,6 +34,19 @@ services:
       - kafka
     restart: unless-stopped
 
+  dealmanager:
+    build:
+      context: .
+      dockerfile: internal/dealmanager/Dockerfile
+    container_name: pricemon_dealmanager
+    env_file:
+      - .env
+    environment:
+      - KAFKA_BROKERS=kafka:19092
+    depends_on:
+      - kafka
+    restart: unless-stopped
+
   web_db:
     image: postgres:16-alpine
     container_name: pricemon_web_db
