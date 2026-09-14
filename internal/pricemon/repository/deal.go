@@ -21,6 +21,7 @@ func (r *Repository) ListDeals(ctx context.Context) ([]model.Deal, error) {
 			SellPlatform: model.Platform{ID: row.SellPlatformID, Name: row.SellPlatformName},
 			BuyPrice:     row.BuyPrice,
 			SellPrice:    row.SellPrice,
+			ActualAt:     row.ActualAt.Time,
 		})
 	}
 

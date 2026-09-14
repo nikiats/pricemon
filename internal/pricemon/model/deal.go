@@ -1,11 +1,14 @@
 package model
 
+import "time"
+
 type Deal struct {
 	Item         Item
 	BuyPlatform  Platform
 	SellPlatform Platform
 	BuyPrice     int64
 	SellPrice    int64
+	ActualAt     time.Time
 }
 
 type BestPair struct {
@@ -14,6 +17,7 @@ type BestPair struct {
 	SellPlatformID int64
 	BuyPrice       int64
 	SellPrice      int64
+	ActualAt       time.Time
 }
 
 func (p BestPair) Profit() int64 {
@@ -40,6 +44,10 @@ func FindBestPair(itemID int64, offers []PlatformOffer) (BestPair, bool) {
 				SellPlatformID: bid.PlatformID,
 				BuyPrice:       ask.Price,
 				SellPrice:      bid.Price,
+				ActualAt:       ask.UpdatedAt,
+			}
+			if bid.UpdatedAt.Before(pair.ActualAt) {
+				pair.ActualAt = bid.UpdatedAt
 			}
 			if pair.Profit() <= 0 {
 				continue

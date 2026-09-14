@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"time"
 )
 
 type item struct {
@@ -10,11 +11,12 @@ type item struct {
 }
 
 type deal struct {
-	Item         item     `json:"item"`
-	BuyPlatform  platform `json:"buyPlatform"`
-	SellPlatform platform `json:"sellPlatform"`
-	BuyPrice     int64    `json:"buyPrice"`
-	SellPrice    int64    `json:"sellPrice"`
+	Item         item      `json:"item"`
+	BuyPlatform  platform  `json:"buyPlatform"`
+	SellPlatform platform  `json:"sellPlatform"`
+	BuyPrice     int64     `json:"buyPrice"`
+	SellPrice    int64     `json:"sellPrice"`
+	ActualAt     time.Time `json:"actualAt"`
 }
 
 func (h *Handler) ListDeals(w http.ResponseWriter, r *http.Request) {
@@ -32,6 +34,7 @@ func (h *Handler) ListDeals(w http.ResponseWriter, r *http.Request) {
 			SellPlatform: platform{ID: source.SellPlatform.ID, Name: source.SellPlatform.Name},
 			BuyPrice:     source.BuyPrice,
 			SellPrice:    source.SellPrice,
+			ActualAt:     source.ActualAt,
 		})
 	}
 

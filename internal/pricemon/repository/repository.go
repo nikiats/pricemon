@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"pricemon/internal/pricemon/model"
@@ -74,6 +75,7 @@ func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) error {
 			PlatformID: row.PlatformID,
 			Side:       model.Side(row.Side),
 			Price:      row.Price,
+			UpdatedAt:  row.UpdatedAt.Time,
 		})
 	}
 
@@ -91,6 +93,7 @@ func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) error {
 		SellPlatformID: pair.SellPlatformID,
 		BuyPrice:       pair.BuyPrice,
 		SellPrice:      pair.SellPrice,
+		ActualAt:       pgtype.Timestamptz{Time: pair.ActualAt, Valid: true},
 	})
 	if err != nil {
 		return fmt.Errorf("upsert best deal: %w", err)

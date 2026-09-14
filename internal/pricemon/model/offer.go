@@ -1,5 +1,7 @@
 package model
 
+import "time"
+
 type Side string
 
 const (
@@ -25,6 +27,7 @@ type PlatformOffer struct {
 	PlatformID int64
 	Side       Side
 	Price      int64
+	UpdatedAt  time.Time
 }
 
 type OfferChange struct {

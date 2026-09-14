@@ -40,6 +40,7 @@ CREATE TABLE best_deals (
     buy_price        bigint NOT NULL,
     sell_price       bigint NOT NULL,
     profit           bigint GENERATED ALWAYS AS (sell_price - buy_price) STORED,
+    actual_at        timestamptz NOT NULL,
     updated_at       timestamptz NOT NULL DEFAULT now()
 );
 

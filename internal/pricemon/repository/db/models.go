@@ -61,6 +61,7 @@ type BestDeal struct {
 	BuyPrice       int64
 	SellPrice      int64
 	Profit         pgtype.Int8
+	ActualAt       pgtype.Timestamptz
 	UpdatedAt      pgtype.Timestamptz
 }
 

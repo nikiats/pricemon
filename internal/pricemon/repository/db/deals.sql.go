@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const listDeals = `-- name: ListDeals :many
@@ -18,7 +20,8 @@ SELECT
     best_deals.sell_platform_id,
     sell_platform.name AS sell_platform_name,
     best_deals.buy_price,
-    best_deals.sell_price
+    best_deals.sell_price,
+    best_deals.actual_at
 FROM best_deals
 JOIN items ON items.id = best_deals.item_id
 JOIN platforms AS buy_platform ON buy_platform.id = best_deals.buy_platform_id
@@ -35,6 +38,7 @@ type ListDealsRow struct {
 	SellPlatformName string
 	BuyPrice         int64
 	SellPrice        int64
+	ActualAt         pgtype.Timestamptz
 }
 
 func (q *Queries) ListDeals(ctx context.Context) ([]ListDealsRow, error) {
@@ -55,6 +59,7 @@ func (q *Queries) ListDeals(ctx context.Context) ([]ListDealsRow, error) {
 			&i.SellPlatformName,
 			&i.BuyPrice,
 			&i.SellPrice,
+			&i.ActualAt,
 		); err != nil {
 			return nil, err
 		}

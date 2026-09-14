@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const deleteBestDeal = `-- name: DeleteBestDeal :exec
@@ -41,7 +43,7 @@ func (q *Queries) DeleteOffer(ctx context.Context, arg DeleteOfferParams) (int64
 }
 
 const listOffersOfItem = `-- name: ListOffersOfItem :many
-SELECT platform_id, side, price FROM offers
+SELECT platform_id, side, price, updated_at FROM offers
 WHERE item_id = $1
 ORDER BY platform_id, side
 `
@@ -50,6 +52,7 @@ type ListOffersOfItemRow struct {
 	PlatformID int64
 	Side       OfferSide
 	Price      int64
+	UpdatedAt  pgtype.Timestamptz
 }
 
 func (q *Queries) ListOffersOfItem(ctx context.Context, itemID int64) ([]ListOffersOfItemRow, error) {
@@ -61,7 +64,12 @@ func (q *Queries) ListOffersOfItem(ctx context.Context, itemID int64) ([]ListOff
 	var items []ListOffersOfItemRow
 	for rows.Next() {
 		var i ListOffersOfItemRow
-		if err := rows.Scan(&i.PlatformID, &i.Side, &i.Price); err != nil {
+		if err := rows.Scan(
+			&i.PlatformID,
+			&i.Side,
+			&i.Price,
+			&i.UpdatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -84,13 +92,14 @@ func (q *Queries) LockItem(ctx context.Context, id int64) error {
 }
 
 const upsertBestDeal = `-- name: UpsertBestDeal :exec
-INSERT INTO best_deals (item_id, buy_platform_id, sell_platform_id, buy_price, sell_price)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO best_deals (item_id, buy_platform_id, sell_platform_id, buy_price, sell_price, actual_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (item_id) DO UPDATE
 SET buy_platform_id  = EXCLUDED.buy_platform_id,
     sell_platform_id = EXCLUDED.sell_platform_id,
     buy_price        = EXCLUDED.buy_price,
     sell_price       = EXCLUDED.sell_price,
+    actual_at        = EXCLUDED.actual_at,
     updated_at       = now()
 `
 
@@ -100,6 +109,7 @@ type UpsertBestDealParams struct {
 	SellPlatformID int64
 	BuyPrice       int64
 	SellPrice      int64
+	ActualAt       pgtype.Timestamptz
 }
 
 func (q *Queries) UpsertBestDeal(ctx context.Context, arg UpsertBestDealParams) error {
@@ -109,6 +119,7 @@ func (q *Queries) UpsertBestDeal(ctx context.Context, arg UpsertBestDealParams) 
 		arg.SellPlatformID,
 		arg.BuyPrice,
 		arg.SellPrice,
+		arg.ActualAt,
 	)
 	return err
 }

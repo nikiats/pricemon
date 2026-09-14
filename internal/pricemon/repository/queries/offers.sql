@@ -23,18 +23,19 @@ WHERE id = $1
 FOR UPDATE;
 
 -- name: ListOffersOfItem :many
-SELECT platform_id, side, price FROM offers
+SELECT platform_id, side, price, updated_at FROM offers
 WHERE item_id = $1
 ORDER BY platform_id, side;
 
 -- name: UpsertBestDeal :exec
-INSERT INTO best_deals (item_id, buy_platform_id, sell_platform_id, buy_price, sell_price)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO best_deals (item_id, buy_platform_id, sell_platform_id, buy_price, sell_price, actual_at)
+VALUES ($1, $2, $3, $4, $5, $6)
 ON CONFLICT (item_id) DO UPDATE
 SET buy_platform_id  = EXCLUDED.buy_platform_id,
     sell_platform_id = EXCLUDED.sell_platform_id,
     buy_price        = EXCLUDED.buy_price,
     sell_price       = EXCLUDED.sell_price,
+    actual_at        = EXCLUDED.actual_at,
     updated_at       = now();
 
 -- name: DeleteBestDeal :exec

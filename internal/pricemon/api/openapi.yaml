@@ -560,7 +560,7 @@ components:
         name: { type: string }
     Deal:
       type: object
-      required: [item, buyPlatform, sellPlatform, buyPrice, sellPrice]
+      required: [item, buyPlatform, sellPlatform, buyPrice, sellPrice, actualAt]
       properties:
         item:
           $ref: '#/components/schemas/Item'
@@ -576,6 +576,12 @@ components:
           $ref: '#/components/schemas/Price'
         sellPrice:
           $ref: '#/components/schemas/Price'
+        actualAt:
+          type: string
+          format: date-time
+          description: >-
+            Время, на которое сделка актуальна: наиболее давнее из времён
+            обновления офферов покупки и продажи
     Error:
       type: object
       required: [code, message]
