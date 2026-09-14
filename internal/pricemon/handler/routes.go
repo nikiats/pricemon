@@ -28,7 +28,7 @@ func (h *Handler) registerAPI(mux *http.ServeMux) {
 
 	mux.HandleFunc("PUT /items/{itemName}/offers/{side}", collector(h.PutOffer))
 	mux.HandleFunc("DELETE /items/{itemName}/offers/{side}", collector(h.DeleteOffer))
-	mux.HandleFunc("PATCH /offers", collector(h.PatchOffers))
+	mux.HandleFunc("POST /offers/batch", collector(h.PostOffersBatch))
 
 	mux.HandleFunc("GET /deals", web(h.ListDeals))
 

@@ -11,7 +11,7 @@ import (
 )
 
 func (r *Repository) ListCollectors(ctx context.Context) ([]model.Collector, error) {
-	rows, err := r.q.ListCollectors(ctx)
+	rows, err := r.queries.ListCollectors(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list collectors: %w", err)
 	}
@@ -20,7 +20,7 @@ func (r *Repository) ListCollectors(ctx context.Context) ([]model.Collector, err
 }
 
 func (r *Repository) ListCollectorsByPlatform(ctx context.Context, platformID int64) ([]model.Collector, error) {
-	rows, err := r.q.ListCollectorsByPlatform(ctx, platformID)
+	rows, err := r.queries.ListCollectorsByPlatform(ctx, platformID)
 	if err != nil {
 		return nil, fmt.Errorf("list collectors by platform: %w", err)
 	}
@@ -29,7 +29,7 @@ func (r *Repository) ListCollectorsByPlatform(ctx context.Context, platformID in
 }
 
 func (r *Repository) CreateCollector(ctx context.Context, platformID int64, name string, keyHash []byte) (model.Collector, error) {
-	row, err := r.q.CreateCollector(ctx, db.CreateCollectorParams{
+	row, err := r.queries.CreateCollector(ctx, db.CreateCollectorParams{
 		PlatformID: platformID,
 		Name:       name,
 		ApiKeyHash: keyHash,
@@ -50,7 +50,7 @@ func (r *Repository) DeleteCollector(ctx context.Context, id string) error {
 		return ErrNotFound
 	}
 
-	affected, err := r.q.DeleteCollector(ctx, collectorID)
+	affected, err := r.queries.DeleteCollector(ctx, collectorID)
 	if err != nil {
 		return fmt.Errorf("delete collector: %w", err)
 	}
@@ -67,7 +67,7 @@ func (r *Repository) SetCollectorAPIKey(ctx context.Context, id string, keyHash 
 		return model.Collector{}, ErrNotFound
 	}
 
-	row, err := r.q.SetCollectorAPIKey(ctx, db.SetCollectorAPIKeyParams{
+	row, err := r.queries.SetCollectorAPIKey(ctx, db.SetCollectorAPIKeyParams{
 		ID:         collectorID,
 		ApiKeyHash: keyHash,
 	})
@@ -82,7 +82,7 @@ func (r *Repository) SetCollectorAPIKey(ctx context.Context, id string, keyHash 
 }
 
 func (r *Repository) GetCollectorByAPIKeyHash(ctx context.Context, keyHash []byte) (model.Collector, error) {
-	row, err := r.q.GetCollectorByAPIKeyHash(ctx, keyHash)
+	row, err := r.queries.GetCollectorByAPIKeyHash(ctx, keyHash)
 	if err != nil {
 		if known := classify(err); known != nil {
 			return model.Collector{}, known

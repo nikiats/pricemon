@@ -81,7 +81,7 @@ func (h *Handler) DeleteOffer(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handler) PatchOffers(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 	platformID, ok := contextPlatformID(r.Context())
 	if !ok {
 		writeError(w, http.StatusUnauthorized, codeUnauthorized)

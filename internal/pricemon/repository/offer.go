@@ -38,7 +38,10 @@ func (r *Repository) ApplyItemChanges(ctx context.Context, platformID int64, ite
 				Price:      change.Price,
 			})
 			if err != nil {
-				return classify(err)
+				if known := classify(err); known != nil {
+					return known
+				}
+				return fmt.Errorf("upsert offer: %w", err)
 			}
 
 			if created {

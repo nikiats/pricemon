@@ -9,7 +9,7 @@ import (
 )
 
 func (r *Repository) ListPlatforms(ctx context.Context) ([]model.Platform, error) {
-	rows, err := r.q.ListPlatforms(ctx)
+	rows, err := r.queries.ListPlatforms(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list platforms: %w", err)
 	}
@@ -23,7 +23,7 @@ func (r *Repository) ListPlatforms(ctx context.Context) ([]model.Platform, error
 }
 
 func (r *Repository) CreatePlatform(ctx context.Context, name string) (model.Platform, error) {
-	row, err := r.q.CreatePlatform(ctx, name)
+	row, err := r.queries.CreatePlatform(ctx, name)
 	if err != nil {
 		if known := classify(err); known != nil {
 			return model.Platform{}, known

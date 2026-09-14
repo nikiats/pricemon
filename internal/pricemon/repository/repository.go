@@ -21,12 +21,12 @@ var (
 )
 
 type Repository struct {
-	pool *pgxpool.Pool
-	q    *db.Queries
+	pool    *pgxpool.Pool
+	queries *db.Queries
 }
 
 func New(pool *pgxpool.Pool) *Repository {
-	return &Repository{pool: pool, q: db.New(pool)}
+	return &Repository{pool: pool, queries: db.New(pool)}
 }
 
 func (r *Repository) tx(ctx context.Context, fn func(*db.Queries) error) error {
@@ -36,7 +36,7 @@ func (r *Repository) tx(ctx context.Context, fn func(*db.Queries) error) error {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := fn(r.q.WithTx(tx)); err != nil {
+	if err := fn(r.queries.WithTx(tx)); err != nil {
 		return err
 	}
 

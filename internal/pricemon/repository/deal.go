@@ -8,7 +8,7 @@ import (
 )
 
 func (r *Repository) ListDeals(ctx context.Context) ([]model.Deal, error) {
-	rows, err := r.q.ListDeals(ctx)
+	rows, err := r.queries.ListDeals(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list deals: %w", err)
 	}
