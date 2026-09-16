@@ -33,7 +33,7 @@ type apiKey struct {
 func (h *Handler) ListPlatforms(w http.ResponseWriter, r *http.Request) {
 	found, err := h.service.ListPlatforms(r.Context())
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -55,13 +55,13 @@ func (h *Handler) CreatePlatform(w http.ResponseWriter, r *http.Request) {
 
 	name, err := model.NewName(body.Name)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
 	created, err := h.service.CreatePlatform(r.Context(), name)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -77,7 +77,7 @@ func (h *Handler) DeletePlatform(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.DeletePlatform(r.Context(), platformID); err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -93,7 +93,7 @@ func (h *Handler) ListCollectors(w http.ResponseWriter, r *http.Request) {
 
 	found, err := h.service.ListCollectors(r.Context(), platformID)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -116,13 +116,13 @@ func (h *Handler) CreateCollector(w http.ResponseWriter, r *http.Request) {
 
 	name, err := model.NewName(body.Name)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
 	created, err := h.service.CreateCollector(r.Context(), body.PlatformID, name)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -135,7 +135,7 @@ func (h *Handler) CreateCollector(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) DeleteCollector(w http.ResponseWriter, r *http.Request) {
 	if err := h.service.DeleteCollector(r.Context(), r.PathValue("collectorId")); err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -145,7 +145,7 @@ func (h *Handler) DeleteCollector(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) RotateCollectorAPIKey(w http.ResponseWriter, r *http.Request) {
 	key, err := h.service.RotateCollectorAPIKey(r.Context(), r.PathValue("collectorId"))
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 

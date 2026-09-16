@@ -25,7 +25,7 @@ func (r *Repository) LockItem(ctx context.Context, itemID int64) (model.Item, er
 
 	name, err := model.NewName(raw)
 	if err != nil {
-		return model.Item{}, fmt.Errorf("item %d: %w", itemID, err)
+		return model.Item{}, fmt.Errorf("stored item %d has invalid name %q", itemID, raw)
 	}
 
 	return model.Item{ID: itemID, Name: name}, nil
@@ -68,12 +68,12 @@ func (r *Repository) ListOffersOfItem(ctx context.Context, itemID int64) ([]mode
 	for _, row := range rows {
 		name, err := model.NewName(row.PlatformName)
 		if err != nil {
-			return nil, fmt.Errorf("platform %d: %w", row.PlatformID, err)
+			return nil, fmt.Errorf("stored platform %d has invalid name %q", row.PlatformID, row.PlatformName)
 		}
 
 		side, err := model.ParseSide(string(row.Side))
 		if err != nil {
-			return nil, fmt.Errorf("offer of item %d: %w", itemID, err)
+			return nil, fmt.Errorf("stored offer of item %d has invalid side %q", itemID, row.Side)
 		}
 
 		offers = append(offers, model.PlatformOffer{

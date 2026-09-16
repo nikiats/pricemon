@@ -59,7 +59,7 @@ func (r *Repository) ListItemsOfPlatform(ctx context.Context, platformID int64) 
 func toPlatform(row db.Platform) (model.Platform, error) {
 	name, err := model.NewName(row.Name)
 	if err != nil {
-		return model.Platform{}, fmt.Errorf("platform %d: %w", row.ID, err)
+		return model.Platform{}, fmt.Errorf("stored platform %d has invalid name %q", row.ID, row.Name)
 	}
 
 	return model.Platform{ID: row.ID, Name: name}, nil

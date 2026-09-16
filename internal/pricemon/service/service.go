@@ -2,17 +2,17 @@ package service
 
 import (
 	"context"
-	"errors"
 
+	"pricemon/internal/apperr"
 	"pricemon/internal/pricemon/model"
 	"pricemon/internal/pricemon/outbox"
 )
 
 var (
-	ErrPlatformNameTaken = errors.New("platform name already taken")
-	ErrUnknownPlatform   = errors.New("platform does not exist")
-	ErrNotFound          = errors.New("not found")
-	ErrDuplicateOffer    = errors.New("offer listed more than once")
+	ErrPlatformNameTaken = apperr.New(apperr.Conflict, "platform_name_taken", "platform name already taken")
+	ErrUnknownPlatform   = apperr.New(apperr.Invalid, "unknown_platform", "platform does not exist")
+	ErrNotFound          = apperr.New(apperr.NotFound, "not_found", "not found")
+	ErrDuplicateOffer    = apperr.New(apperr.Invalid, "duplicate_offer", "offer listed more than once")
 )
 
 type transactor interface {

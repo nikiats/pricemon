@@ -100,7 +100,7 @@ func toCollectors(rows []db.Collector) ([]model.Collector, error) {
 func toCollector(row db.Collector) (model.Collector, error) {
 	name, err := model.NewName(row.Name)
 	if err != nil {
-		return model.Collector{}, fmt.Errorf("collector %s: %w", row.ID, err)
+		return model.Collector{}, fmt.Errorf("stored collector %s has invalid name %q", row.ID, row.Name)
 	}
 
 	return model.Collector{

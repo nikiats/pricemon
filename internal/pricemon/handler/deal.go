@@ -23,7 +23,7 @@ type deal struct {
 func (h *Handler) ListDeals(w http.ResponseWriter, r *http.Request) {
 	found, err := h.service.ListDeals(r.Context())
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 

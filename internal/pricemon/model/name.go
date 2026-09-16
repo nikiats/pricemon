@@ -1,13 +1,14 @@
 package model
 
 import (
-	"errors"
 	"strings"
+
+	"pricemon/internal/apperr"
 )
 
 const maxNameLength = 200
 
-var ErrInvalidName = errors.New("invalid name")
+var ErrInvalidName = apperr.New(apperr.Invalid, "invalid_request", "invalid name")
 
 type Name struct {
 	value string

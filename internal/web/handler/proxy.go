@@ -8,6 +8,8 @@ import (
 	"pricemon/internal/httpx"
 )
 
+const codeUpstreamUnavailable = "upstream_unavailable"
+
 func newProxy(rawURL, serviceToken string) (*httputil.ReverseProxy, error) {
 	target, err := url.Parse(rawURL)
 	if err != nil {

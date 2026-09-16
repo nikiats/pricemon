@@ -35,7 +35,7 @@ func (h *Handler) RequireAdmin(next http.HandlerFunc) http.HandlerFunc {
 		allowed, err := h.service.HasAdminPrivilege(r.Context(), userID)
 		switch {
 		case err != nil:
-			writeServiceError(w, r, err)
+			httpx.WriteAppError(w, r, err)
 		case !allowed:
 			httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden)
 		default:

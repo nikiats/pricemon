@@ -39,7 +39,7 @@ func (h *Handler) PutOffer(w http.ResponseWriter, r *http.Request) {
 
 	set, err := model.NewOffer(key, body.Price)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -47,7 +47,7 @@ func (h *Handler) PutOffer(w http.ResponseWriter, r *http.Request) {
 		Set: []model.Offer{set},
 	})
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -73,7 +73,7 @@ func (h *Handler) DeleteOffer(w http.ResponseWriter, r *http.Request) {
 		model.OfferChanges{Delete: []model.OfferKey{key}},
 	)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -113,13 +113,13 @@ func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 	for _, item := range body.Set {
 		key, err := offerKeyOf(item.Name, item.Side)
 		if err != nil {
-			writeServiceError(w, r, err)
+			httpx.WriteAppError(w, r, err)
 			return
 		}
 
 		set, err := model.NewOffer(key, item.Price)
 		if err != nil {
-			writeServiceError(w, r, err)
+			httpx.WriteAppError(w, r, err)
 			return
 		}
 
@@ -129,7 +129,7 @@ func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 	for _, item := range body.Delete {
 		key, err := offerKeyOf(item.Name, item.Side)
 		if err != nil {
-			writeServiceError(w, r, err)
+			httpx.WriteAppError(w, r, err)
 			return
 		}
 
@@ -138,7 +138,7 @@ func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 
 	result, err := h.service.ApplyOfferChanges(r.Context(), platformID, changes)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 

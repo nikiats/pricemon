@@ -7,13 +7,14 @@ import (
 	"strings"
 	"time"
 
+	"pricemon/internal/apperr"
 	"pricemon/internal/web/model"
 	"pricemon/internal/web/repository"
 )
 
 var (
-	ErrEmailTaken         = errors.New("email already taken")
-	ErrInvalidCredentials = errors.New("invalid email or password")
+	ErrEmailTaken         = apperr.New(apperr.Conflict, "email_taken", "email already taken")
+	ErrInvalidCredentials = apperr.New(apperr.Unauthorized, "invalid_credentials", "invalid email or password")
 )
 
 type userRepository interface {

@@ -18,7 +18,7 @@ type settings struct {
 func (h *Handler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	found, err := h.service.GetSettings(r.Context())
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -38,7 +38,7 @@ func (h *Handler) PutSettings(w http.ResponseWriter, r *http.Request) {
 		MaximumConcurrentDeals: int(body.MaximumConcurrentDeals),
 	})
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 

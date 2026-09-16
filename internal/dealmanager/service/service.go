@@ -3,12 +3,12 @@ package service
 import (
 	"context"
 	"crypto/subtle"
-	"errors"
 
+	"pricemon/internal/apperr"
 	"pricemon/internal/dealmanager/model"
 )
 
-var ErrInvalidSettings = errors.New("invalid settings")
+var ErrInvalidSettings = apperr.New(apperr.Invalid, "invalid_request", "invalid settings")
 
 type dealmanagerRepository interface {
 	GetSettings(ctx context.Context) (model.Settings, error)

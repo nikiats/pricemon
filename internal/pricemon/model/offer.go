@@ -1,13 +1,14 @@
 package model
 
 import (
-	"errors"
 	"time"
+
+	"pricemon/internal/apperr"
 )
 
 var (
-	ErrInvalidSide  = errors.New("invalid offer side")
-	ErrInvalidPrice = errors.New("invalid price")
+	ErrInvalidSide  = apperr.New(apperr.Invalid, "invalid_request", "invalid offer side")
+	ErrInvalidPrice = apperr.New(apperr.Invalid, "invalid_request", "invalid price")
 )
 
 type Side string

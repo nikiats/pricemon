@@ -69,7 +69,7 @@ func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
 
 	_, err := h.service.CreateUser(r.Context(), body.Email, body.Password)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 
@@ -84,7 +84,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	issued, err := h.service.Authenticate(r.Context(), body.Email, body.Password)
 	if err != nil {
-		writeServiceError(w, r, err)
+		httpx.WriteAppError(w, r, err)
 		return
 	}
 

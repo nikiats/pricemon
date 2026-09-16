@@ -20,17 +20,17 @@ func (r *Repository) ListDeals(ctx context.Context) ([]model.Deal, error) {
 	for _, row := range rows {
 		itemName, err := model.NewName(row.ItemName)
 		if err != nil {
-			return nil, fmt.Errorf("item %d: %w", row.ItemID, err)
+			return nil, fmt.Errorf("stored item %d has invalid name %q", row.ItemID, row.ItemName)
 		}
 
 		buyName, err := model.NewName(row.BuyPlatformName)
 		if err != nil {
-			return nil, fmt.Errorf("platform %d: %w", row.BuyPlatformID, err)
+			return nil, fmt.Errorf("stored platform %d has invalid name %q", row.BuyPlatformID, row.BuyPlatformName)
 		}
 
 		sellName, err := model.NewName(row.SellPlatformName)
 		if err != nil {
-			return nil, fmt.Errorf("platform %d: %w", row.SellPlatformID, err)
+			return nil, fmt.Errorf("stored platform %d has invalid name %q", row.SellPlatformID, row.SellPlatformName)
 		}
 
 		deals = append(deals, model.Deal{
