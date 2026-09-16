@@ -8,10 +8,8 @@ import (
 	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"pricemon/internal/pricemon/model"
 	"pricemon/internal/pricemon/repository/db"
 )
 
@@ -20,6 +18,8 @@ var (
 	ErrNotFound   = errors.New("not found")
 	ErrNoRelation = errors.New("referenced row does not exist")
 )
+
+type txKey struct{}
 
 type Repository struct {
 	pool    *pgxpool.Pool
@@ -30,18 +30,34 @@ func New(pool *pgxpool.Pool) *Repository {
 	return &Repository{pool: pool, queries: db.New(pool)}
 }
 
-func (r *Repository) tx(ctx context.Context, fn func(*db.Queries) error) error {
+func (r *Repository) WithTx(ctx context.Context, fn func(context.Context) error) error {
+	if _, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
+		return fn(ctx)
+	}
+
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := fn(r.queries.WithTx(tx)); err != nil {
+	if err := fn(context.WithValue(ctx, txKey{}, tx)); err != nil {
 		return err
 	}
 
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+
+	return nil
+}
+
+func (r *Repository) q(ctx context.Context) *db.Queries {
+	if tx, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
+		return r.queries.WithTx(tx)
+	}
+
+	return r.queries
 }
 
 func classify(err error) error {
@@ -55,53 +71,6 @@ func classify(err error) error {
 	case errors.As(err, &pgErr) && pgErr.Code == pgerrcode.ForeignKeyViolation:
 		return ErrNoRelation
 	default:
-		return fmt.Errorf("repository error: %w", err)
+		return err
 	}
-}
-
-func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) error {
-	name, err := q.LockItem(ctx, itemID)
-	if err != nil {
-		return fmt.Errorf("lock item: %w", err)
-	}
-
-	rows, err := q.ListOffersOfItem(ctx, itemID)
-	if err != nil {
-		return fmt.Errorf("list offers of item: %w", err)
-	}
-
-	offers := make([]model.PlatformOffer, 0, len(rows))
-	for _, row := range rows {
-		offers = append(offers, model.PlatformOffer{
-			Platform:  model.Platform{ID: row.PlatformID, Name: row.PlatformName},
-			Side:      model.Side(row.Side),
-			Price:     row.Price,
-			UpdatedAt: row.UpdatedAt.Time,
-		})
-	}
-
-	deal, found := model.FindBestDeal(model.Item{ID: itemID, Name: name}, offers)
-	if !found {
-		if err := q.DeleteBestDeal(ctx, itemID); err != nil {
-			return fmt.Errorf("delete best deal: %w", err)
-		}
-		return nil
-	}
-
-	affected, err := q.UpsertBestDeal(ctx, db.UpsertBestDealParams{
-		ItemID:         deal.Item.ID,
-		BuyPlatformID:  deal.BuyPlatform.ID,
-		SellPlatformID: deal.SellPlatform.ID,
-		BuyPrice:       deal.BuyPrice,
-		SellPrice:      deal.SellPrice,
-		ActualAt:       pgtype.Timestamptz{Time: deal.ActualAt, Valid: true},
-	})
-	if err != nil {
-		return fmt.Errorf("upsert best deal: %w", err)
-	}
-	if affected == 0 {
-		return nil
-	}
-
-	return enqueueDeal(ctx, q, deal)
 }

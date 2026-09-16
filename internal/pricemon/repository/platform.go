@@ -9,7 +9,7 @@ import (
 )
 
 func (r *Repository) ListPlatforms(ctx context.Context) ([]model.Platform, error) {
-	rows, err := r.queries.ListPlatforms(ctx)
+	rows, err := r.q(ctx).ListPlatforms(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list platforms: %w", err)
 	}
@@ -23,40 +23,33 @@ func (r *Repository) ListPlatforms(ctx context.Context) ([]model.Platform, error
 }
 
 func (r *Repository) CreatePlatform(ctx context.Context, name string) (model.Platform, error) {
-	row, err := r.queries.CreatePlatform(ctx, name)
+	row, err := r.q(ctx).CreatePlatform(ctx, name)
 	if err != nil {
-		if known := classify(err); known != nil {
-			return model.Platform{}, known
-		}
-		return model.Platform{}, fmt.Errorf("create platform: %w", err)
+		return model.Platform{}, fmt.Errorf("create platform: %w", classify(err))
 	}
 
 	return toPlatform(row), nil
 }
 
 func (r *Repository) DeletePlatform(ctx context.Context, id int64) error {
-	return r.tx(ctx, func(q *db.Queries) error {
-		items, err := q.ListItemsOfPlatform(ctx, id)
-		if err != nil {
-			return fmt.Errorf("list items of platform: %w", err)
-		}
+	affected, err := r.q(ctx).DeletePlatform(ctx, id)
+	if err != nil {
+		return fmt.Errorf("delete platform: %w", classify(err))
+	}
+	if affected == 0 {
+		return ErrNotFound
+	}
 
-		affected, err := q.DeletePlatform(ctx, id)
-		if err != nil {
-			return fmt.Errorf("delete platform: %w", err)
-		}
-		if affected == 0 {
-			return ErrNotFound
-		}
+	return nil
+}
 
-		for _, itemID := range items {
-			if err := refreshBestDeal(ctx, q, itemID); err != nil {
-				return err
-			}
-		}
+func (r *Repository) ListItemsOfPlatform(ctx context.Context, platformID int64) ([]int64, error) {
+	items, err := r.q(ctx).ListItemsOfPlatform(ctx, platformID)
+	if err != nil {
+		return nil, fmt.Errorf("list items of platform: %w", err)
+	}
 
-		return nil
-	})
+	return items, nil
 }
 
 func toPlatform(row db.Platform) model.Platform {

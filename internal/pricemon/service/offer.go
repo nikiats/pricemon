@@ -17,12 +17,9 @@ func (s *Service) ApplyOfferChanges(ctx context.Context, platformID int64, chang
 
 	var total model.OfferBatchResult
 	for name, itemChanges := range items {
-		result, err := s.repo.ApplyItemChanges(ctx, platformID, name, itemChanges)
-		switch {
-		case errors.Is(err, repository.ErrNoRelation):
-			return model.OfferBatchResult{}, ErrUnknownPlatform
-		case err != nil:
-			return model.OfferBatchResult{}, fmt.Errorf("apply item changes: %w", err)
+		result, err := s.applyItemChanges(ctx, platformID, name, itemChanges)
+		if err != nil {
+			return model.OfferBatchResult{}, err
 		}
 
 		total.Created += result.Created
@@ -31,6 +28,50 @@ func (s *Service) ApplyOfferChanges(ctx context.Context, platformID int64, chang
 	}
 
 	return total, nil
+}
+
+func (s *Service) applyItemChanges(ctx context.Context, platformID int64, itemName string, changes []model.OfferChange) (model.OfferBatchResult, error) {
+	var result model.OfferBatchResult
+
+	err := s.repo.WithTx(ctx, func(ctx context.Context) error {
+		item, err := s.repo.UpsertItem(ctx, itemName)
+		if err != nil {
+			return err
+		}
+
+		for _, change := range changes {
+			if change.Delete {
+				deleted, err := s.repo.DeleteOffer(ctx, platformID, item.ID, change.Side)
+				if err != nil {
+					return err
+				}
+				if deleted {
+					result.Deleted++
+				}
+				continue
+			}
+
+			created, err := s.repo.UpsertOffer(ctx, platformID, item.ID, change.Side, change.Price)
+			if err != nil {
+				return err
+			}
+			if created {
+				result.Created++
+			} else {
+				result.Replaced++
+			}
+		}
+
+		return s.refreshBestDeal(ctx, item.ID)
+	})
+	switch {
+	case errors.Is(err, repository.ErrNoRelation):
+		return model.OfferBatchResult{}, ErrUnknownPlatform
+	case err != nil:
+		return model.OfferBatchResult{}, fmt.Errorf("apply item changes: %w", err)
+	}
+
+	return result, nil
 }
 
 func groupByItem(changes model.OfferChanges) (map[string][]model.OfferChange, error) {
