@@ -115,7 +115,8 @@ paths:
       operationId: listSummary
       description: Проксируется в pricemon без изменений.
       tags: ['Сделки']
-      security: []
+      security:
+        - UserAuth: []
       responses:
         '200':
           description: Список возможных сделок в порядке убывания потенциальной прибыли
@@ -129,25 +130,32 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Deal'
+        '401':
+          description: Некорректные данные для авторизации или их отсутствие
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '502':
           description: Внутренний сервис недоступен
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /deals:
+
+  /settings:
     get:
-      summary: Получить сделки пользователя
-      operationId: listDeals
+      summary: Получить настройки отбора сделок
+      operationId: getSettings
       description: >-
         Проксируется в dealmanager без изменений. Требует права
         has_admin_privilege у пользователя.
-      tags: ['Сделки']
+      tags: ['Настройки']
       security:
         - UserAuth: []
       responses:
         '200':
-          description: Сделки. Форма ответа определяется контрактом dealmanager.
+          description: Текущие настройки. Форма ответа определяется контрактом dealmanager.
         '401':
           description: Некорректные данные для авторизации или их отсутствие
           content:
@@ -156,6 +164,42 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: У пользователя нет прав администратора
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Внутренний сервис недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Заменить настройки отбора сделок
+      operationId: putSettings
+      description: >-
+        Проксируется в dealmanager без изменений. Требует права
+        has_admin_privilege у пользователя.
+      tags: ['Настройки']
+      security:
+        - UserAuth: []
+      responses:
+        '200':
+          description: Обновлённые настройки. Форма ответа определяется контрактом dealmanager.
+        '401':
+          description: Некорректные данные для авторизации или их отсутствие
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: У пользователя нет прав администратора
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Настройки не прошли проверку
           content:
             application/json:
               schema:

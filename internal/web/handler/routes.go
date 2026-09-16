@@ -43,6 +43,8 @@ func (h *Handler) registerAPI(mux *http.ServeMux) {
 	mux.HandleFunc("POST /sessions", h.Login)
 	mux.HandleFunc("DELETE /sessions/current", authorized(h.Logout))
 
-	mux.HandleFunc("GET /summary", proxyAs(h.pricemon, "/v1/deals"))
-	mux.HandleFunc("GET /deals", adminOnly(proxyAs(h.dealmanager, "/v1/deals")))
+	mux.HandleFunc("GET /summary", authorized(proxyAs(h.pricemon, "/v1/deals")))
+
+	mux.HandleFunc("GET /settings", adminOnly(proxyAs(h.dealmanager, "/v1/settings")))
+	mux.HandleFunc("PUT /settings", adminOnly(proxyAs(h.dealmanager, "/v1/settings")))
 }
