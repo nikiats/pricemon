@@ -2,28 +2,31 @@ package service
 
 import (
 	"context"
-	"log"
-	"time"
+	"crypto/subtle"
+	"errors"
 
 	"pricemon/internal/dealmanager/model"
 )
 
-type Service struct{}
+var ErrInvalidSettings = errors.New("invalid settings")
 
-func New() *Service {
-	return &Service{}
+type dealmanagerRepository interface {
+	GetSettings(ctx context.Context) (model.Settings, error)
+	UpdateSettings(ctx context.Context, settings model.Settings) (model.Settings, error)
 }
 
-func (s *Service) ProcessDeal(ctx context.Context, deal model.Deal) error {
-	log.Printf(
-		"deal %q: buy on %q for %d, sell on %q for %d, actual at %s",
-		deal.Item,
-		deal.BuyPlatform,
-		deal.BuyPrice,
-		deal.SellPlatform,
-		deal.SellPrice,
-		deal.ActualAt.Format(time.RFC3339),
-	)
+type Service struct {
+	repo         dealmanagerRepository
+	serviceToken []byte
+}
 
-	return nil
+func New(repo dealmanagerRepository, serviceToken []byte) *Service {
+	return &Service{
+		repo:         repo,
+		serviceToken: serviceToken,
+	}
+}
+
+func (s *Service) IsServiceToken(token string) bool {
+	return subtle.ConstantTimeCompare([]byte(token), s.serviceToken) == 1
 }

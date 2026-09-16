@@ -1,0 +1,124 @@
+openapi: '3.0.3'
+info:
+  title: Dealmanager API
+  description: Управление настройками принятия и исполнения сделок
+  version: '1.0'
+servers:
+  - url: https://127.0.0.1/v1
+paths:
+  /settings:
+    get:
+      summary: Получить настройки сделок
+      operationId: getSettings
+      tags: ['Настройки']
+      security:
+        - ServiceAuth: []
+      responses:
+        '200':
+          description: Текущие настройки
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+    put:
+      summary: Заменить настройки сделок
+      operationId: putSettings
+      tags: ['Настройки']
+      security:
+        - ServiceAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settings'
+      responses:
+        '200':
+          description: Настройки сохранены
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+components:
+  responses:
+    Unauthorized:
+      description: Некорректные данные для авторизации или их отсутствие
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Неверный сервисный токен
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unprocessable:
+      description: Некорректные данные запроса
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Internal:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Settings:
+      type: object
+      required: [minimumProfit, maximumBuyPrice, maximumDealAgeSecs, maximumConcurrentDeals]
+      properties:
+        minimumProfit:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Минимальная прибыль сделки, при которой она берётся в работу
+        maximumBuyPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Максимальная цена покупки предмета в сделке
+        maximumDealAgeSecs:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Максимальный возраст сделки от её actualAt в секундах
+        maximumConcurrentDeals:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Максимальное количество одновременно исполняемых сделок
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Машиночитаемый код ошибки
+        message:
+          type: string
+          description: Описание ошибки
+
+  securitySchemes:
+    ServiceAuth:
+      type: http
+      scheme: bearer
+      description: Сервисный токен, которым представляется web

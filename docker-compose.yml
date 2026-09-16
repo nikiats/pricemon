@@ -11,10 +11,12 @@ services:
     environment:
       - PORT=8080
       - PRICEMON_URL=http://pricemon:8080
+      - DEALMANAGER_URL=http://dealmanager:8080
       - DATABASE_URL=postgres://postgres:postgres@web_db:5432/web_db?sslmode=disable
     depends_on:
       - web_db
       - pricemon
+      - dealmanager
     restart: unless-stopped
 
   pricemon:
@@ -42,8 +44,12 @@ services:
     env_file:
       - .env
     environment:
+      - PORT=8080
+      - DATABASE_URL=postgres://postgres:postgres@dealmanager_db:5432/dealmanager_db?sslmode=disable
+      - SERVICE_TOKEN=example-5c1e9b7a3d2f48e6a0b4c8d2f6e1a3b5c7d9e0f2a4b6c8d0e1f3a5b7c9d2e4f6
       - KAFKA_BROKERS=kafka:19092
     depends_on:
+      - dealmanager_db
       - kafka
     restart: unless-stopped
 
@@ -83,6 +89,24 @@ services:
       retries: 5
     restart: unless-stopped
 
+  dealmanager_db:
+    image: postgres:16-alpine
+    container_name: pricemon_dealmanager_db
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=dealmanager_db
+    ports:
+      - "5434:5432"
+    volumes:
+      - dealmanager_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d dealmanager_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
   kafka:
     image: apache/kafka:4.1.0
     container_name: pricemon_kafka
@@ -106,3 +130,4 @@ services:
 volumes:
   web_data:
   pricemon_data:
+  dealmanager_data:

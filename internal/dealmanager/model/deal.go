@@ -10,3 +10,7 @@ type Deal struct {
 	SellPrice    int64
 	ActualAt     time.Time
 }
+
+func (d Deal) Profit() int64 {
+	return d.SellPrice - d.BuyPrice
+}
