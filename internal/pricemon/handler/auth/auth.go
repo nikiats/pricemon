@@ -1,15 +1,29 @@
-package handler
+package auth
 
 import (
 	"context"
 	"net/http"
 
 	"pricemon/internal/httpx"
+	"pricemon/internal/pricemon/model"
 )
 
 type platformIDKey struct{}
 
-func (h *Handler) CollectorAuth(next http.HandlerFunc) http.HandlerFunc {
+type Service interface {
+	IsServiceToken(token string) bool
+	ResolveCollector(ctx context.Context, apiKey string) (model.Collector, error)
+}
+
+type Middleware struct {
+	service Service
+}
+
+func New(service Service) *Middleware {
+	return &Middleware{service: service}
+}
+
+func (m *Middleware) Collector(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, ok := httpx.BearerToken(r)
 		if !ok {
@@ -17,18 +31,17 @@ func (h *Handler) CollectorAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		collector, err := h.service.ResolveCollector(r.Context(), token)
+		collector, err := m.service.ResolveCollector(r.Context(), token)
 		if err != nil {
 			httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 			return
 		}
 
-		ctx := context.WithValue(r.Context(), platformIDKey{}, collector.PlatformID)
-		next(w, r.WithContext(ctx))
+		next(w, r.WithContext(context.WithValue(r.Context(), platformIDKey{}, collector.PlatformID)))
 	}
 }
 
-func (h *Handler) ServiceAuth(next http.HandlerFunc) http.HandlerFunc {
+func (m *Middleware) Service(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, ok := httpx.BearerToken(r)
 		if !ok {
@@ -36,7 +49,7 @@ func (h *Handler) ServiceAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		if !h.service.IsServiceToken(token) {
+		if !m.service.IsServiceToken(token) {
 			httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden)
 			return
 		}
@@ -45,7 +58,7 @@ func (h *Handler) ServiceAuth(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func contextPlatformID(ctx context.Context) (int64, bool) {
+func PlatformID(ctx context.Context) (int64, bool) {
 	id, ok := ctx.Value(platformIDKey{}).(int64)
 	return id, ok
 }

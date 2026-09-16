@@ -1,18 +1,34 @@
-package handler
+package offer
 
 import (
+	"context"
 	"net/http"
-	"pricemon/internal/httpx"
 
+	"pricemon/internal/httpx"
+	"pricemon/internal/pricemon/handler/auth"
 	"pricemon/internal/pricemon/model"
 )
 
-type offerKey struct {
+const maxBodyBytes = 4 << 20
+
+type Service interface {
+	ApplyOfferChanges(ctx context.Context, platformID int64, changes model.OfferChanges) (model.OfferBatchResult, error)
+}
+
+type Handler struct {
+	service Service
+}
+
+func New(service Service) *Handler {
+	return &Handler{service: service}
+}
+
+type offerKeyBody struct {
 	Name string `json:"name"`
 	Side string `json:"side"`
 }
 
-type offer struct {
+type offerBody struct {
 	Name  string `json:"name"`
 	Side  string `json:"side"`
 	Price int64  `json:"price"`
@@ -24,7 +40,7 @@ type offerBatchResult struct {
 	Deleted  int `json:"deleted"`
 }
 
-func (h *Handler) PutOffer(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	platformID, key, ok := h.offerAddress(w, r)
 	if !ok {
 		return
@@ -51,7 +67,7 @@ func (h *Handler) PutOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := offer{Name: key.ItemName.String(), Side: string(key.Side), Price: set.Price}
+	response := offerBody{Name: key.ItemName.String(), Side: string(key.Side), Price: set.Price}
 	if result.Created > 0 {
 		w.Header().Set("Location", r.URL.Path)
 		httpx.WriteJSON(w, http.StatusCreated, response)
@@ -61,7 +77,7 @@ func (h *Handler) PutOffer(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, response)
 }
 
-func (h *Handler) DeleteOffer(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	platformID, key, ok := h.offerAddress(w, r)
 	if !ok {
 		return
@@ -85,16 +101,16 @@ func (h *Handler) DeleteOffer(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
-	platformID, ok := contextPlatformID(r.Context())
+func (h *Handler) PostBatch(w http.ResponseWriter, r *http.Request) {
+	platformID, ok := auth.PlatformID(r.Context())
 	if !ok {
 		httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 		return
 	}
 
 	var body struct {
-		Set    []offer    `json:"set"`
-		Delete []offerKey `json:"delete"`
+		Set    []offerBody    `json:"set"`
+		Delete []offerKeyBody `json:"delete"`
 	}
 	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return
@@ -150,7 +166,7 @@ func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) offerAddress(w http.ResponseWriter, r *http.Request) (int64, model.OfferKey, bool) {
-	platformID, ok := contextPlatformID(r.Context())
+	platformID, ok := auth.PlatformID(r.Context())
 	if !ok {
 		httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 		return 0, model.OfferKey{}, false

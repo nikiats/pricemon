@@ -3,6 +3,7 @@ package httpx
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -49,4 +50,27 @@ func BearerToken(r *http.Request) (string, bool) {
 	}
 
 	return parts[1], true
+}
+
+func PathID(r *http.Request, name string) (int64, bool) {
+	value, err := strconv.ParseInt(r.PathValue(name), 10, 64)
+	if err != nil || value < 1 {
+		return 0, false
+	}
+
+	return value, true
+}
+
+func OptionalQueryID(r *http.Request, name string) (int64, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return 0, true
+	}
+
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || value < 1 {
+		return 0, false
+	}
+
+	return value, true
 }

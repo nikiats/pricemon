@@ -1,59 +1,35 @@
 package handler
 
 import (
-	"context"
-	"net/http"
-	"strconv"
-
-	"pricemon/internal/pricemon/model"
+	"pricemon/internal/pricemon/handler/auth"
+	"pricemon/internal/pricemon/handler/collector"
+	"pricemon/internal/pricemon/handler/deal"
+	"pricemon/internal/pricemon/handler/offer"
+	"pricemon/internal/pricemon/handler/platform"
 )
 
-const maxBodyBytes = 4 << 20
-
 type pricemonService interface {
-	IsServiceToken(token string) bool
-	ResolveCollector(ctx context.Context, apiKey string) (model.Collector, error)
-
-	ListPlatforms(ctx context.Context) ([]model.Platform, error)
-	CreatePlatform(ctx context.Context, name model.Name) (model.Platform, error)
-	DeletePlatform(ctx context.Context, id int64) error
-
-	ListCollectors(ctx context.Context, platformID int64) ([]model.Collector, error)
-	CreateCollector(ctx context.Context, platformID int64, name model.Name) (model.CollectorWithKey, error)
-	DeleteCollector(ctx context.Context, id string) error
-	RotateCollectorAPIKey(ctx context.Context, id string) (string, error)
-
-	ApplyOfferChanges(ctx context.Context, platformID int64, changes model.OfferChanges) (model.OfferBatchResult, error)
-	ListDeals(ctx context.Context) ([]model.Deal, error)
+	auth.Service
+	collector.Service
+	deal.Service
+	offer.Service
+	platform.Service
 }
 
 type Handler struct {
-	service pricemonService
+	auth      *auth.Middleware
+	offer     *offer.Handler
+	platform  *platform.Handler
+	collector *collector.Handler
+	deal      *deal.Handler
 }
 
 func New(service pricemonService) *Handler {
-	return &Handler{service: service}
-}
-
-func pathInt(r *http.Request, name string) (int64, bool) {
-	value, err := strconv.ParseInt(r.PathValue(name), 10, 64)
-	if err != nil || value < 1 {
-		return 0, false
+	return &Handler{
+		auth:      auth.New(service),
+		offer:     offer.New(service),
+		platform:  platform.New(service),
+		collector: collector.New(service),
+		deal:      deal.New(service),
 	}
-
-	return value, true
-}
-
-func queryID(r *http.Request, name string) (int64, bool) {
-	raw := r.URL.Query().Get(name)
-	if raw == "" {
-		return 0, true
-	}
-
-	value, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || value < 1 {
-		return 0, false
-	}
-
-	return value, true
 }
