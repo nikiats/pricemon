@@ -1,12 +1,18 @@
 package config
 
 import (
+	"log/slog"
+
 	"github.com/caarlos0/env/v11"
 	"github.com/joho/godotenv"
 )
 
 type Server struct {
 	Port string `env:"PORT" envDefault:"8080"`
+}
+
+type Log struct {
+	Level slog.Level `env:"LOG_LEVEL" envDefault:"info"`
 }
 
 type DB struct {

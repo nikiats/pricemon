@@ -6,6 +6,7 @@ import (
 
 type Config struct {
 	Server   config.Server
+	Log      config.Log
 	DB       config.DB
 	Kafka    config.Kafka
 	Consumer Consumer

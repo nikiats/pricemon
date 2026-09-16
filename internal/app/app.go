@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -23,13 +24,20 @@ const (
 
 type Worker func(ctx context.Context) error
 
-func Run(ctx context.Context, port string, handler http.Handler, workers ...Worker) error {
+type Service struct {
+	Port    string
+	Handler http.Handler
+	Ready   func(ctx context.Context) error
+	Workers []Worker
+}
+
+func Run(ctx context.Context, service Service) error {
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	server := &http.Server{
-		Addr:              ":" + port,
-		Handler:           handler,
+		Addr:              ":" + service.Port,
+		Handler:           rootHandler(service.Handler, service.Ready),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
@@ -38,11 +46,13 @@ func Run(ctx context.Context, port string, handler http.Handler, workers ...Work
 
 	group, ctx := errgroup.WithContext(ctx)
 
-	for _, worker := range workers {
+	for _, worker := range service.Workers {
 		group.Go(func() error { return worker(ctx) })
 	}
 
 	group.Go(func() error {
+		slog.InfoContext(ctx, "listening", "addr", server.Addr)
+
 		if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			return fmt.Errorf("serve http: %w", err)
 		}

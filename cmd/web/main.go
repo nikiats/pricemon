@@ -2,8 +2,9 @@ package main
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
+	"os"
 
 	"pricemon/internal/app"
 	"pricemon/internal/web/config"
@@ -15,7 +16,8 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		log.Fatal(err)
+		slog.Error("service stopped", "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -24,6 +26,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
+
+	app.SetupLogging(cfg.Log)
 
 	ctx := context.Background()
 
@@ -48,5 +52,9 @@ func run() error {
 	mux := http.NewServeMux()
 	h.Register(mux)
 
-	return app.Run(ctx, cfg.Server.Port, mux)
+	return app.Run(ctx, app.Service{
+		Port:    cfg.Server.Port,
+		Handler: mux,
+		Ready:   pool.Ping,
+	})
 }

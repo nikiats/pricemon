@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 
 	"github.com/segmentio/kafka-go"
 
@@ -13,7 +13,7 @@ import (
 )
 
 type dealService interface {
-	ProcessDeal(ctx context.Context, deal model.Deal) error
+	ProcessDeal(ctx context.Context, deal model.Deal) (model.Rejection, error)
 }
 
 type Consumer struct {
@@ -39,17 +39,44 @@ func (c *Consumer) Run(ctx context.Context) error {
 			return fmt.Errorf("fetch message: %w", err)
 		}
 
-		var deal event.Deal
-		if err := json.Unmarshal(message.Value, &deal); err != nil {
-			log.Printf("skip malformed deal at partition %d offset %d: %v", message.Partition, message.Offset, err)
-		} else if err := c.service.ProcessDeal(ctx, toDeal(deal)); err != nil {
-			return fmt.Errorf("process deal: %w", err)
+		if err := c.handle(ctx, message); err != nil {
+			return err
 		}
 
 		if err := c.reader.CommitMessages(ctx, message); err != nil {
 			return fmt.Errorf("commit message: %w", err)
 		}
 	}
+}
+
+func (c *Consumer) handle(ctx context.Context, message kafka.Message) error {
+	var deal event.Deal
+	if err := json.Unmarshal(message.Value, &deal); err != nil {
+		slog.WarnContext(ctx, "skip malformed deal",
+			"partition", message.Partition, "offset", message.Offset, "error", err)
+		return nil
+	}
+
+	rejection, err := c.service.ProcessDeal(ctx, toDeal(deal))
+	if err != nil {
+		return fmt.Errorf("process deal: %w", err)
+	}
+
+	if rejection != model.Accepted {
+		slog.InfoContext(ctx, "deal rejected", "item", deal.Item, "reason", string(rejection))
+		return nil
+	}
+
+	slog.InfoContext(ctx, "deal accepted",
+		"item", deal.Item,
+		"buyPlatform", deal.BuyPlatform,
+		"buyPrice", deal.BuyPrice,
+		"sellPlatform", deal.SellPlatform,
+		"sellPrice", deal.SellPrice,
+		"profit", deal.SellPrice-deal.BuyPrice,
+	)
+
+	return nil
 }
 
 func (c *Consumer) Close() error {
