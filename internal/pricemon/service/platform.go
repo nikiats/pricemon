@@ -39,16 +39,12 @@ func (s *Service) CreatePlatform(ctx context.Context, name string) (model.Platfo
 }
 
 func (s *Service) DeletePlatform(ctx context.Context, id int64) error {
-	deals, err := s.repo.DeletePlatform(ctx, id)
+	err := s.repo.DeletePlatform(ctx, id)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
 		return ErrNotFound
 	case err != nil:
 		return fmt.Errorf("delete platform: %w", err)
-	}
-
-	if err := s.publisher.PublishDeals(ctx, deals); err != nil {
-		return fmt.Errorf("publish deals: %w", err)
 	}
 
 	return nil

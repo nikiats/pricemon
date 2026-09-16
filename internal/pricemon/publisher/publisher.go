@@ -2,14 +2,12 @@ package publisher
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
 
 	"github.com/segmentio/kafka-go"
 
-	"pricemon/internal/event"
-	"pricemon/internal/pricemon/model"
+	"pricemon/internal/pricemon/outbox"
 )
 
 const batchTimeout = 10 * time.Millisecond
@@ -31,33 +29,18 @@ func New(brokers []string, topic string) *Publisher {
 	}
 }
 
-func (p *Publisher) PublishDeals(ctx context.Context, deals []model.Deal) error {
-	if len(deals) == 0 {
+func (p *Publisher) Publish(ctx context.Context, messages []outbox.Message) error {
+	if len(messages) == 0 {
 		return nil
 	}
 
-	messages := make([]kafka.Message, 0, len(deals))
-	for _, deal := range deals {
-		value, err := json.Marshal(event.Deal{
-			Item:         deal.Item.Name,
-			BuyPlatform:  deal.BuyPlatform.Name,
-			SellPlatform: deal.SellPlatform.Name,
-			BuyPrice:     deal.BuyPrice,
-			SellPrice:    deal.SellPrice,
-			ActualAt:     deal.ActualAt,
-		})
-		if err != nil {
-			return fmt.Errorf("marshal deal: %w", err)
-		}
-
-		messages = append(messages, kafka.Message{
-			Key:   []byte(deal.Item.Name),
-			Value: value,
-		})
+	batch := make([]kafka.Message, 0, len(messages))
+	for _, message := range messages {
+		batch = append(batch, kafka.Message{Key: []byte(message.Key), Value: message.Payload})
 	}
 
-	if err := p.writer.WriteMessages(context.WithoutCancel(ctx), messages...); err != nil {
-		return fmt.Errorf("write deals: %w", err)
+	if err := p.writer.WriteMessages(ctx, batch...); err != nil {
+		return fmt.Errorf("write messages: %w", err)
 	}
 
 	return nil

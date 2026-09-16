@@ -86,6 +86,13 @@ type Offer struct {
 	UpdatedAt  pgtype.Timestamptz
 }
 
+type Outbox struct {
+	ID        int64
+	Key       string
+	Payload   []byte
+	CreatedAt pgtype.Timestamptz
+}
+
 type Platform struct {
 	ID        int64
 	Name      string

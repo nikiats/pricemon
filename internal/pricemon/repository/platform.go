@@ -34,10 +34,8 @@ func (r *Repository) CreatePlatform(ctx context.Context, name string) (model.Pla
 	return toPlatform(row), nil
 }
 
-func (r *Repository) DeletePlatform(ctx context.Context, id int64) ([]model.Deal, error) {
-	var deals []model.Deal
-
-	err := r.tx(ctx, func(q *db.Queries) error {
+func (r *Repository) DeletePlatform(ctx context.Context, id int64) error {
+	return r.tx(ctx, func(q *db.Queries) error {
 		items, err := q.ListItemsOfPlatform(ctx, id)
 		if err != nil {
 			return fmt.Errorf("list items of platform: %w", err)
@@ -52,22 +50,13 @@ func (r *Repository) DeletePlatform(ctx context.Context, id int64) ([]model.Deal
 		}
 
 		for _, itemID := range items {
-			deal, changed, err := refreshBestDeal(ctx, q, itemID)
-			if err != nil {
+			if err := refreshBestDeal(ctx, q, itemID); err != nil {
 				return err
-			}
-			if changed {
-				deals = append(deals, deal)
 			}
 		}
 
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-
-	return deals, nil
 }
 
 func toPlatform(row db.Platform) model.Platform {

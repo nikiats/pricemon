@@ -15,12 +15,9 @@ func (s *Service) ApplyOfferChanges(ctx context.Context, platformID int64, chang
 		return model.OfferBatchResult{}, err
 	}
 
-	var (
-		total model.OfferBatchResult
-		deals []model.Deal
-	)
+	var total model.OfferBatchResult
 	for name, itemChanges := range items {
-		result, changed, err := s.repo.ApplyItemChanges(ctx, platformID, name, itemChanges)
+		result, err := s.repo.ApplyItemChanges(ctx, platformID, name, itemChanges)
 		switch {
 		case errors.Is(err, repository.ErrNoRelation):
 			return model.OfferBatchResult{}, ErrUnknownPlatform
@@ -31,11 +28,6 @@ func (s *Service) ApplyOfferChanges(ctx context.Context, platformID int64, chang
 		total.Created += result.Created
 		total.Replaced += result.Replaced
 		total.Deleted += result.Deleted
-		deals = append(deals, changed...)
-	}
-
-	if err := s.publisher.PublishDeals(ctx, deals); err != nil {
-		return model.OfferBatchResult{}, fmt.Errorf("publish deals: %w", err)
 	}
 
 	return total, nil

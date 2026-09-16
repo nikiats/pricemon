@@ -8,11 +8,8 @@ import (
 	"pricemon/internal/pricemon/repository/db"
 )
 
-func (r *Repository) ApplyItemChanges(ctx context.Context, platformID int64, itemName string, changes []model.OfferChange) (model.OfferBatchResult, []model.Deal, error) {
-	var (
-		result model.OfferBatchResult
-		deals  []model.Deal
-	)
+func (r *Repository) ApplyItemChanges(ctx context.Context, platformID int64, itemName string, changes []model.OfferChange) (model.OfferBatchResult, error) {
+	var result model.OfferBatchResult
 
 	err := r.tx(ctx, func(q *db.Queries) error {
 		itemID, err := q.UpsertItem(ctx, itemName)
@@ -54,19 +51,11 @@ func (r *Repository) ApplyItemChanges(ctx context.Context, platformID int64, ite
 			}
 		}
 
-		deal, changed, err := refreshBestDeal(ctx, q, itemID)
-		if err != nil {
-			return err
-		}
-		if changed {
-			deals = append(deals, deal)
-		}
-
-		return nil
+		return refreshBestDeal(ctx, q, itemID)
 	})
 	if err != nil {
-		return model.OfferBatchResult{}, nil, err
+		return model.OfferBatchResult{}, err
 	}
 
-	return result, deals, nil
+	return result, nil
 }

@@ -2,16 +2,22 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"log/slog"
 	"net/http"
+	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"pricemon/internal/migration"
 	"pricemon/internal/pricemon/config"
 	"pricemon/internal/pricemon/handler"
+	"pricemon/internal/pricemon/outbox"
 	"pricemon/internal/pricemon/publisher"
 	"pricemon/internal/pricemon/repository"
 	"pricemon/internal/pricemon/repository/migrations"
@@ -24,7 +30,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	ctx := context.Background()
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	pool, err := pgxpool.New(ctx, cfg.DB.URL)
 	if err != nil {
@@ -46,14 +53,30 @@ func main() {
 		}
 	}
 
+	repo := repository.New(pool)
+
 	pub := publisher.New(cfg.Kafka.Brokers, cfg.Kafka.DealsTopic)
 	defer pub.Close()
 
-	svc := service.New(repository.New(pool), pub, []byte(cfg.Service.Token))
-	h := handler.New(svc)
+	relay := outbox.New(repo, pub)
+	go func() {
+		if err := relay.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+			slog.Error("outbox relay stopped", "error", err)
+		}
+	}()
+
+	h := handler.New(service.New(repo, []byte(cfg.Service.Token)))
 
 	mux := http.NewServeMux()
 	h.Register(mux)
 
-	log.Fatal(http.ListenAndServe(":"+cfg.Server.Port, mux))
+	server := &http.Server{Addr: ":" + cfg.Server.Port, Handler: mux}
+	go func() {
+		<-ctx.Done()
+		_ = server.Shutdown(context.Background())
+	}()
+
+	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
 }

@@ -59,15 +59,15 @@ func classify(err error) error {
 	}
 }
 
-func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) (model.Deal, bool, error) {
+func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) error {
 	name, err := q.LockItem(ctx, itemID)
 	if err != nil {
-		return model.Deal{}, false, fmt.Errorf("lock item: %w", err)
+		return fmt.Errorf("lock item: %w", err)
 	}
 
 	rows, err := q.ListOffersOfItem(ctx, itemID)
 	if err != nil {
-		return model.Deal{}, false, fmt.Errorf("list offers of item: %w", err)
+		return fmt.Errorf("list offers of item: %w", err)
 	}
 
 	offers := make([]model.PlatformOffer, 0, len(rows))
@@ -83,9 +83,9 @@ func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) (model.De
 	deal, found := model.FindBestDeal(model.Item{ID: itemID, Name: name}, offers)
 	if !found {
 		if err := q.DeleteBestDeal(ctx, itemID); err != nil {
-			return model.Deal{}, false, fmt.Errorf("delete best deal: %w", err)
+			return fmt.Errorf("delete best deal: %w", err)
 		}
-		return model.Deal{}, false, nil
+		return nil
 	}
 
 	affected, err := q.UpsertBestDeal(ctx, db.UpsertBestDealParams{
@@ -97,8 +97,11 @@ func refreshBestDeal(ctx context.Context, q *db.Queries, itemID int64) (model.De
 		ActualAt:       pgtype.Timestamptz{Time: deal.ActualAt, Valid: true},
 	})
 	if err != nil {
-		return model.Deal{}, false, fmt.Errorf("upsert best deal: %w", err)
+		return fmt.Errorf("upsert best deal: %w", err)
+	}
+	if affected == 0 {
+		return nil
 	}
 
-	return deal, affected > 0, nil
+	return enqueueDeal(ctx, q, deal)
 }
