@@ -37,7 +37,7 @@ func run() error {
 	svc := service.New(repository.New(pool), []byte(cfg.Service.Token))
 
 	deals := consumer.New(cfg.Kafka.Brokers, cfg.Kafka.DealsTopic, cfg.Consumer.GroupID, svc)
-	defer deals.Close()
+	defer func() { _ = deals.Close() }()
 
 	mux := http.NewServeMux()
 	handler.New(svc).Register(mux)

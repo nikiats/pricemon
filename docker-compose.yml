@@ -2,7 +2,8 @@ services:
   web:
     build:
       context: .
-      dockerfile: internal/web/Dockerfile
+      args:
+        SERVICE: web
     container_name: pricemon_web
     ports:
       - "8080:8080"
@@ -14,15 +15,19 @@ services:
       - DEALMANAGER_URL=http://dealmanager:8080
       - DATABASE_URL=postgres://postgres:postgres@web_db:5432/web_db?sslmode=disable
     depends_on:
-      - web_db
-      - pricemon
-      - dealmanager
+      web_db:
+        condition: service_healthy
+      pricemon:
+        condition: service_started
+      dealmanager:
+        condition: service_started
     restart: unless-stopped
 
   pricemon:
     build:
       context: .
-      dockerfile: internal/pricemon/Dockerfile
+      args:
+        SERVICE: pricemon
     container_name: pricemon_pricemon
     env_file:
       - .env
@@ -32,14 +37,17 @@ services:
       - SERVICE_TOKEN=example-97a9e81c9d4b0eb7891c803f8be30d52d1348b91440ebfcba37f5fb8a056b7e4
       - KAFKA_BROKERS=kafka:19092
     depends_on:
-      - pricemon_db
-      - kafka
+      pricemon_db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     restart: unless-stopped
 
   dealmanager:
     build:
       context: .
-      dockerfile: internal/dealmanager/Dockerfile
+      args:
+        SERVICE: dealmanager
     container_name: pricemon_dealmanager
     env_file:
       - .env
@@ -49,8 +57,10 @@ services:
       - SERVICE_TOKEN=example-5c1e9b7a3d2f48e6a0b4c8d2f6e1a3b5c7d9e0f2a4b6c8d0e1f3a5b7c9d2e4f6
       - KAFKA_BROKERS=kafka:19092
     depends_on:
-      - dealmanager_db
-      - kafka
+      dealmanager_db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
     restart: unless-stopped
 
   web_db:
@@ -125,6 +135,12 @@ services:
       - KAFKA_NUM_PARTITIONS=3
     ports:
       - "9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
     restart: unless-stopped
 
 volumes:

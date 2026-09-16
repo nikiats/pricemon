@@ -38,7 +38,7 @@ func run() error {
 	repo := repository.New(pool)
 
 	pub := publisher.New(cfg.Kafka.Brokers, cfg.Kafka.DealsTopic)
-	defer pub.Close()
+	defer func() { _ = pub.Close() }()
 
 	relay := outbox.New(repo, pub)
 

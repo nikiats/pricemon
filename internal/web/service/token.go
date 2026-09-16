@@ -36,7 +36,7 @@ func (s *Service) issueToken(userID string) (model.Session, error) {
 func (s *Service) ParseToken(token string) (string, error) {
 	var c claims
 
-	_, err := jwt.ParseWithClaims(token, &c, func(t *jwt.Token) (interface{}, error) {
+	_, err := jwt.ParseWithClaims(token, &c, func(*jwt.Token) (any, error) {
 		return s.jwtSecret, nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil {

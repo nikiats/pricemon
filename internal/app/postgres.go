@@ -35,7 +35,7 @@ func Postgres(ctx context.Context, cfg config.DB, migrations fs.FS) (*pgxpool.Po
 
 func migrate(pool *pgxpool.Pool, migrations fs.FS) error {
 	db := stdlib.OpenDBFromPool(pool)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	goose.SetBaseFS(migrations)
 	if err := goose.SetDialect("postgres"); err != nil {

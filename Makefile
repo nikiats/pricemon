@@ -13,9 +13,16 @@ TOKEN_dealmanager := $(DEALMANAGER_SERVICE_TOKEN)
 CHECK_URL = $(if $(strip $(DB_URL_$*)),,$(error нет URL базы для сервиса '$*': задайте соответствующий <SERVICE>_DATABASE_URL в .env))
 CHECK_NAME = $(if $(strip $(NAME)),,$(error укажите имя: make migrate-create-$* NAME=add_sessions))
 
+GOLANGCI_LINT_VERSION := v2.12.2
+LOCAL_BIN := $(CURDIR)/bin
+ifeq ($(OS),Windows_NT)
+EXE := .exe
+endif
+GOLANGCI_LINT := $(LOCAL_BIN)/golangci-lint$(EXE)
+
 export CGO_ENABLED = 0
 
-.PHONY: generate generate-check build test fmt tidy \
+.PHONY: generate generate-check build test lint fmt tidy \
 	migrate-up migrate-down migrate-reset migrate-status \
 	$(addprefix run-,$(SERVICES)) FORCE
 
@@ -64,6 +71,12 @@ build:
 
 test:
 	go test ./...
+
+$(GOLANGCI_LINT):
+	GOBIN="$(LOCAL_BIN)" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+
+lint: $(GOLANGCI_LINT)
+	"$(GOLANGCI_LINT)" run
 
 fmt:
 	go fmt ./...
