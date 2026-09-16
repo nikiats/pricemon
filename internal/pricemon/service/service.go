@@ -13,8 +13,6 @@ var (
 	ErrUnknownPlatform   = errors.New("platform does not exist")
 	ErrNotFound          = errors.New("not found")
 	ErrDuplicateOffer    = errors.New("offer listed more than once")
-	ErrInvalidOffer      = errors.New("invalid offer")
-	ErrInvalidName       = errors.New("invalid name")
 )
 
 type transactor interface {
@@ -23,7 +21,7 @@ type transactor interface {
 
 type platformRepository interface {
 	ListPlatforms(ctx context.Context) ([]model.Platform, error)
-	CreatePlatform(ctx context.Context, name string) (model.Platform, error)
+	CreatePlatform(ctx context.Context, name model.Name) (model.Platform, error)
 	DeletePlatform(ctx context.Context, id int64) error
 	ListItemsOfPlatform(ctx context.Context, platformID int64) ([]int64, error)
 }
@@ -31,14 +29,14 @@ type platformRepository interface {
 type collectorRepository interface {
 	ListCollectors(ctx context.Context) ([]model.Collector, error)
 	ListCollectorsByPlatform(ctx context.Context, platformID int64) ([]model.Collector, error)
-	CreateCollector(ctx context.Context, platformID int64, name string, keyHash []byte) (model.Collector, error)
+	CreateCollector(ctx context.Context, platformID int64, name model.Name, keyHash []byte) (model.Collector, error)
 	DeleteCollector(ctx context.Context, id string) error
 	SetCollectorAPIKey(ctx context.Context, id string, keyHash []byte) (model.Collector, error)
 	GetCollectorByAPIKeyHash(ctx context.Context, keyHash []byte) (model.Collector, error)
 }
 
 type offerRepository interface {
-	UpsertItem(ctx context.Context, name string) (model.Item, error)
+	UpsertItem(ctx context.Context, name model.Name) (model.Item, error)
 	LockItem(ctx context.Context, itemID int64) (model.Item, error)
 	UpsertOffer(ctx context.Context, platformID, itemID int64, side model.Side, price int64) (bool, error)
 	DeleteOffer(ctx context.Context, platformID, itemID int64, side model.Side) (bool, error)

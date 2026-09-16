@@ -16,11 +16,11 @@ type pricemonService interface {
 	ResolveCollector(ctx context.Context, apiKey string) (model.Collector, error)
 
 	ListPlatforms(ctx context.Context) ([]model.Platform, error)
-	CreatePlatform(ctx context.Context, name string) (model.Platform, error)
+	CreatePlatform(ctx context.Context, name model.Name) (model.Platform, error)
 	DeletePlatform(ctx context.Context, id int64) error
 
 	ListCollectors(ctx context.Context, platformID int64) ([]model.Collector, error)
-	CreateCollector(ctx context.Context, platformID int64, name string) (model.CollectorWithKey, error)
+	CreateCollector(ctx context.Context, platformID int64, name model.Name) (model.CollectorWithKey, error)
 	DeleteCollector(ctx context.Context, id string) error
 	RotateCollectorAPIKey(ctx context.Context, id string) (string, error)
 

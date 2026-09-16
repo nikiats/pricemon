@@ -27,12 +27,7 @@ func (s *Service) ListCollectors(ctx context.Context, platformID int64) ([]model
 	return collectors, nil
 }
 
-func (s *Service) CreateCollector(ctx context.Context, platformID int64, name string) (model.CollectorWithKey, error) {
-	name, err := normalizeName(name)
-	if err != nil {
-		return model.CollectorWithKey{}, err
-	}
-
+func (s *Service) CreateCollector(ctx context.Context, platformID int64, name model.Name) (model.CollectorWithKey, error) {
 	apiKey, err := generateAPIKey()
 	if err != nil {
 		return model.CollectorWithKey{}, err

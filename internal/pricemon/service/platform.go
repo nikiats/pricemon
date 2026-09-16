@@ -4,13 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	"pricemon/internal/pricemon/model"
 	"pricemon/internal/pricemon/repository"
 )
-
-const maxNameLength = 200
 
 func (s *Service) ListPlatforms(ctx context.Context) ([]model.Platform, error) {
 	platforms, err := s.repo.ListPlatforms(ctx)
@@ -21,12 +18,7 @@ func (s *Service) ListPlatforms(ctx context.Context) ([]model.Platform, error) {
 	return platforms, nil
 }
 
-func (s *Service) CreatePlatform(ctx context.Context, name string) (model.Platform, error) {
-	name, err := normalizeName(name)
-	if err != nil {
-		return model.Platform{}, err
-	}
-
+func (s *Service) CreatePlatform(ctx context.Context, name model.Name) (model.Platform, error) {
 	platform, err := s.repo.CreatePlatform(ctx, name)
 	switch {
 	case errors.Is(err, repository.ErrDuplicate):
@@ -65,13 +57,4 @@ func (s *Service) DeletePlatform(ctx context.Context, id int64) error {
 	}
 
 	return nil
-}
-
-func normalizeName(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || len([]rune(name)) > maxNameLength {
-		return "", ErrInvalidName
-	}
-
-	return name, nil
 }

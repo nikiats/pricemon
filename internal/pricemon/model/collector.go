@@ -5,7 +5,7 @@ import "time"
 type Collector struct {
 	ID         string
 	PlatformID int64
-	Name       string
+	Name       Name
 	CreatedAt  time.Time
 }
 

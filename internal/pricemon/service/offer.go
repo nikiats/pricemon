@@ -30,7 +30,7 @@ func (s *Service) ApplyOfferChanges(ctx context.Context, platformID int64, chang
 	return total, nil
 }
 
-func (s *Service) applyItemChanges(ctx context.Context, platformID int64, itemName string, changes []model.OfferChange) (model.OfferBatchResult, error) {
+func (s *Service) applyItemChanges(ctx context.Context, platformID int64, itemName model.Name, changes []model.OfferChange) (model.OfferBatchResult, error) {
 	var result model.OfferBatchResult
 
 	err := s.repo.WithTx(ctx, func(ctx context.Context) error {
@@ -74,8 +74,8 @@ func (s *Service) applyItemChanges(ctx context.Context, platformID int64, itemNa
 	return result, nil
 }
 
-func groupByItem(changes model.OfferChanges) (map[string][]model.OfferChange, error) {
-	items := make(map[string][]model.OfferChange)
+func groupByItem(changes model.OfferChanges) (map[model.Name][]model.OfferChange, error) {
+	items := make(map[model.Name][]model.OfferChange)
 
 	for _, offer := range changes.Set {
 		change := model.OfferChange{Side: offer.Side, Price: offer.Price}
@@ -93,12 +93,7 @@ func groupByItem(changes model.OfferChanges) (map[string][]model.OfferChange, er
 	return items, nil
 }
 
-func addChange(items map[string][]model.OfferChange, name string, change model.OfferChange) error {
-	name, err := normalizeName(name)
-	if err != nil || !change.Side.Valid() || change.Price < 0 {
-		return ErrInvalidOffer
-	}
-
+func addChange(items map[model.Name][]model.OfferChange, name model.Name, change model.OfferChange) error {
 	for _, existing := range items[name] {
 		if existing.Side == change.Side {
 			return ErrDuplicateOffer

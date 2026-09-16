@@ -18,10 +18,25 @@ func (r *Repository) ListDeals(ctx context.Context) ([]model.Deal, error) {
 
 	deals := make([]model.Deal, 0, len(rows))
 	for _, row := range rows {
+		itemName, err := model.NewName(row.ItemName)
+		if err != nil {
+			return nil, fmt.Errorf("item %d: %w", row.ItemID, err)
+		}
+
+		buyName, err := model.NewName(row.BuyPlatformName)
+		if err != nil {
+			return nil, fmt.Errorf("platform %d: %w", row.BuyPlatformID, err)
+		}
+
+		sellName, err := model.NewName(row.SellPlatformName)
+		if err != nil {
+			return nil, fmt.Errorf("platform %d: %w", row.SellPlatformID, err)
+		}
+
 		deals = append(deals, model.Deal{
-			Item:         model.Item{ID: row.ItemID, Name: row.ItemName},
-			BuyPlatform:  model.Platform{ID: row.BuyPlatformID, Name: row.BuyPlatformName},
-			SellPlatform: model.Platform{ID: row.SellPlatformID, Name: row.SellPlatformName},
+			Item:         model.Item{ID: row.ItemID, Name: itemName},
+			BuyPlatform:  model.Platform{ID: row.BuyPlatformID, Name: buyName},
+			SellPlatform: model.Platform{ID: row.SellPlatformID, Name: sellName},
 			BuyPrice:     row.BuyPrice,
 			SellPrice:    row.SellPrice,
 			ActualAt:     row.ActualAt.Time,

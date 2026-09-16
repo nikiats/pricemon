@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"pricemon/internal/pricemon/model"
 	"pricemon/internal/pricemon/service"
 )
 
@@ -42,7 +43,9 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusUnprocessableEntity, codeUnknownPlatform)
 	case errors.Is(err, service.ErrDuplicateOffer):
 		writeError(w, http.StatusUnprocessableEntity, codeDuplicateOffer)
-	case errors.Is(err, service.ErrInvalidOffer), errors.Is(err, service.ErrInvalidName):
+	case errors.Is(err, model.ErrInvalidName),
+		errors.Is(err, model.ErrInvalidSide),
+		errors.Is(err, model.ErrInvalidPrice):
 		writeError(w, http.StatusUnprocessableEntity, codeInvalidRequest)
 	default:
 		slog.Error("request failed", "method", r.Method, "path", r.URL.Path, "error", err)

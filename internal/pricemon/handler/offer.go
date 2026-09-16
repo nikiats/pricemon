@@ -7,14 +7,14 @@ import (
 )
 
 type offerKey struct {
-	Name string     `json:"name"`
-	Side model.Side `json:"side"`
+	Name string `json:"name"`
+	Side string `json:"side"`
 }
 
 type offer struct {
-	Name  string     `json:"name"`
-	Side  model.Side `json:"side"`
-	Price int64      `json:"price"`
+	Name  string `json:"name"`
+	Side  string `json:"side"`
+	Price int64  `json:"price"`
 }
 
 type offerBatchResult struct {
@@ -36,17 +36,21 @@ func (h *Handler) PutOffer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	changes := model.OfferChanges{
-		Set: []model.Offer{{OfferKey: key, Price: body.Price}},
-	}
-
-	result, err := h.service.ApplyOfferChanges(r.Context(), platformID, changes)
+	set, err := model.NewOffer(key, body.Price)
 	if err != nil {
 		writeServiceError(w, r, err)
 		return
 	}
 
-	response := offer{Name: key.ItemName, Side: key.Side, Price: body.Price}
+	result, err := h.service.ApplyOfferChanges(r.Context(), platformID, model.OfferChanges{
+		Set: []model.Offer{set},
+	})
+	if err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+
+	response := offer{Name: key.ItemName.String(), Side: string(key.Side), Price: set.Price}
 	if result.Created > 0 {
 		w.Header().Set("Location", r.URL.Path)
 		writeJSON(w, http.StatusCreated, response)
@@ -67,7 +71,6 @@ func (h *Handler) DeleteOffer(w http.ResponseWriter, r *http.Request) {
 		platformID,
 		model.OfferChanges{Delete: []model.OfferKey{key}},
 	)
-
 	if err != nil {
 		writeServiceError(w, r, err)
 		return
@@ -105,17 +108,31 @@ func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 		Set:    make([]model.Offer, 0, len(body.Set)),
 		Delete: make([]model.OfferKey, 0, len(body.Delete)),
 	}
+
 	for _, item := range body.Set {
-		changes.Set = append(changes.Set, model.Offer{
-			OfferKey: model.OfferKey{ItemName: item.Name, Side: item.Side},
-			Price:    item.Price,
-		})
+		key, err := offerKeyOf(item.Name, item.Side)
+		if err != nil {
+			writeServiceError(w, r, err)
+			return
+		}
+
+		set, err := model.NewOffer(key, item.Price)
+		if err != nil {
+			writeServiceError(w, r, err)
+			return
+		}
+
+		changes.Set = append(changes.Set, set)
 	}
+
 	for _, item := range body.Delete {
-		changes.Delete = append(
-			changes.Delete,
-			model.OfferKey{ItemName: item.Name, Side: item.Side},
-		)
+		key, err := offerKeyOf(item.Name, item.Side)
+		if err != nil {
+			writeServiceError(w, r, err)
+			return
+		}
+
+		changes.Delete = append(changes.Delete, key)
 	}
 
 	result, err := h.service.ApplyOfferChanges(r.Context(), platformID, changes)
@@ -138,12 +155,25 @@ func (h *Handler) offerAddress(w http.ResponseWriter, r *http.Request) (int64, m
 		return 0, model.OfferKey{}, false
 	}
 
-	name := r.PathValue("itemName")
-	side := model.Side(r.PathValue("side"))
-	if name == "" || !side.Valid() {
+	key, err := offerKeyOf(r.PathValue("itemName"), r.PathValue("side"))
+	if err != nil {
 		writeError(w, http.StatusNotFound, codeNotFound)
 		return 0, model.OfferKey{}, false
 	}
 
-	return platformID, model.OfferKey{ItemName: name, Side: side}, true
+	return platformID, key, true
+}
+
+func offerKeyOf(name, side string) (model.OfferKey, error) {
+	itemName, err := model.NewName(name)
+	if err != nil {
+		return model.OfferKey{}, err
+	}
+
+	offerSide, err := model.ParseSide(side)
+	if err != nil {
+		return model.OfferKey{}, err
+	}
+
+	return model.OfferKey{ItemName: itemName, Side: offerSide}, nil
 }

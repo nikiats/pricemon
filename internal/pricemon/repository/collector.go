@@ -16,7 +16,7 @@ func (r *Repository) ListCollectors(ctx context.Context) ([]model.Collector, err
 		return nil, fmt.Errorf("list collectors: %w", err)
 	}
 
-	return toCollectors(rows), nil
+	return toCollectors(rows)
 }
 
 func (r *Repository) ListCollectorsByPlatform(ctx context.Context, platformID int64) ([]model.Collector, error) {
@@ -25,20 +25,20 @@ func (r *Repository) ListCollectorsByPlatform(ctx context.Context, platformID in
 		return nil, fmt.Errorf("list collectors by platform: %w", err)
 	}
 
-	return toCollectors(rows), nil
+	return toCollectors(rows)
 }
 
-func (r *Repository) CreateCollector(ctx context.Context, platformID int64, name string, keyHash []byte) (model.Collector, error) {
+func (r *Repository) CreateCollector(ctx context.Context, platformID int64, name model.Name, keyHash []byte) (model.Collector, error) {
 	row, err := r.q(ctx).CreateCollector(ctx, db.CreateCollectorParams{
 		PlatformID: platformID,
-		Name:       name,
+		Name:       name.String(),
 		ApiKeyHash: keyHash,
 	})
 	if err != nil {
 		return model.Collector{}, fmt.Errorf("create collector: %w", classify(err))
 	}
 
-	return toCollector(row), nil
+	return toCollector(row)
 }
 
 func (r *Repository) DeleteCollector(ctx context.Context, id string) error {
@@ -72,7 +72,7 @@ func (r *Repository) SetCollectorAPIKey(ctx context.Context, id string, keyHash 
 		return model.Collector{}, fmt.Errorf("set collector api key: %w", classify(err))
 	}
 
-	return toCollector(row), nil
+	return toCollector(row)
 }
 
 func (r *Repository) GetCollectorByAPIKeyHash(ctx context.Context, keyHash []byte) (model.Collector, error) {
@@ -81,23 +81,32 @@ func (r *Repository) GetCollectorByAPIKeyHash(ctx context.Context, keyHash []byt
 		return model.Collector{}, fmt.Errorf("get collector by api key hash: %w", classify(err))
 	}
 
-	return toCollector(row), nil
+	return toCollector(row)
 }
 
-func toCollectors(rows []db.Collector) []model.Collector {
+func toCollectors(rows []db.Collector) ([]model.Collector, error) {
 	collectors := make([]model.Collector, 0, len(rows))
 	for _, row := range rows {
-		collectors = append(collectors, toCollector(row))
+		collector, err := toCollector(row)
+		if err != nil {
+			return nil, err
+		}
+		collectors = append(collectors, collector)
 	}
 
-	return collectors
+	return collectors, nil
 }
 
-func toCollector(row db.Collector) model.Collector {
+func toCollector(row db.Collector) (model.Collector, error) {
+	name, err := model.NewName(row.Name)
+	if err != nil {
+		return model.Collector{}, fmt.Errorf("collector %s: %w", row.ID, err)
+	}
+
 	return model.Collector{
 		ID:         row.ID.String(),
 		PlatformID: row.PlatformID,
-		Name:       row.Name,
+		Name:       name,
 		CreatedAt:  row.CreatedAt.Time,
-	}
+	}, nil
 }

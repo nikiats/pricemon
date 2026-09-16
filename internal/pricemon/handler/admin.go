@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strconv"
 	"time"
+
+	"pricemon/internal/pricemon/model"
 )
 
 type platform struct {
@@ -36,7 +38,7 @@ func (h *Handler) ListPlatforms(w http.ResponseWriter, r *http.Request) {
 
 	platforms := make([]platform, 0, len(found))
 	for _, item := range found {
-		platforms = append(platforms, platform{ID: item.ID, Name: item.Name})
+		platforms = append(platforms, platform{ID: item.ID, Name: item.Name.String()})
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"platforms": platforms})
@@ -50,14 +52,20 @@ func (h *Handler) CreatePlatform(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := h.service.CreatePlatform(r.Context(), body.Name)
+	name, err := model.NewName(body.Name)
+	if err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+
+	created, err := h.service.CreatePlatform(r.Context(), name)
 	if err != nil {
 		writeServiceError(w, r, err)
 		return
 	}
 
 	w.Header().Set("Location", "/platforms/"+strconv.FormatInt(created.ID, 10))
-	writeJSON(w, http.StatusCreated, platform{ID: created.ID, Name: created.Name})
+	writeJSON(w, http.StatusCreated, platform{ID: created.ID, Name: created.Name.String()})
 }
 
 func (h *Handler) DeletePlatform(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +98,7 @@ func (h *Handler) ListCollectors(w http.ResponseWriter, r *http.Request) {
 
 	collectors := make([]collector, 0, len(found))
 	for _, item := range found {
-		collectors = append(collectors, toCollector(item.ID, item.PlatformID, item.Name, item.CreatedAt))
+		collectors = append(collectors, toCollector(item.ID, item.PlatformID, item.Name.String(), item.CreatedAt))
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{"collectors": collectors})
@@ -105,7 +113,13 @@ func (h *Handler) CreateCollector(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := h.service.CreateCollector(r.Context(), body.PlatformID, body.Name)
+	name, err := model.NewName(body.Name)
+	if err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+
+	created, err := h.service.CreateCollector(r.Context(), body.PlatformID, name)
 	if err != nil {
 		writeServiceError(w, r, err)
 		return
@@ -113,7 +127,7 @@ func (h *Handler) CreateCollector(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Location", "/collectors/"+created.ID)
 	writeJSON(w, http.StatusCreated, collectorWithKey{
-		collector: toCollector(created.ID, created.PlatformID, created.Name, created.CreatedAt),
+		collector: toCollector(created.ID, created.PlatformID, created.Name.String(), created.CreatedAt),
 		APIKey:    created.APIKey,
 	})
 }

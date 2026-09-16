@@ -16,19 +16,23 @@ func (r *Repository) ListPlatforms(ctx context.Context) ([]model.Platform, error
 
 	platforms := make([]model.Platform, 0, len(rows))
 	for _, row := range rows {
-		platforms = append(platforms, toPlatform(row))
+		platform, err := toPlatform(row)
+		if err != nil {
+			return nil, err
+		}
+		platforms = append(platforms, platform)
 	}
 
 	return platforms, nil
 }
 
-func (r *Repository) CreatePlatform(ctx context.Context, name string) (model.Platform, error) {
-	row, err := r.q(ctx).CreatePlatform(ctx, name)
+func (r *Repository) CreatePlatform(ctx context.Context, name model.Name) (model.Platform, error) {
+	row, err := r.q(ctx).CreatePlatform(ctx, name.String())
 	if err != nil {
 		return model.Platform{}, fmt.Errorf("create platform: %w", classify(err))
 	}
 
-	return toPlatform(row), nil
+	return toPlatform(row)
 }
 
 func (r *Repository) DeletePlatform(ctx context.Context, id int64) error {
@@ -52,9 +56,11 @@ func (r *Repository) ListItemsOfPlatform(ctx context.Context, platformID int64) 
 	return items, nil
 }
 
-func toPlatform(row db.Platform) model.Platform {
-	return model.Platform{
-		ID:   row.ID,
-		Name: row.Name,
+func toPlatform(row db.Platform) (model.Platform, error) {
+	name, err := model.NewName(row.Name)
+	if err != nil {
+		return model.Platform{}, fmt.Errorf("platform %d: %w", row.ID, err)
 	}
+
+	return model.Platform{ID: row.ID, Name: name}, nil
 }

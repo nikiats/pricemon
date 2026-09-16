@@ -1,6 +1,14 @@
 package model
 
-import "time"
+import (
+	"errors"
+	"time"
+)
+
+var (
+	ErrInvalidSide  = errors.New("invalid offer side")
+	ErrInvalidPrice = errors.New("invalid price")
+)
 
 type Side string
 
@@ -9,18 +17,31 @@ const (
 	SideSell Side = "sell"
 )
 
-func (s Side) Valid() bool {
-	return s == SideBuy || s == SideSell
+func ParseSide(value string) (Side, error) {
+	switch side := Side(value); side {
+	case SideBuy, SideSell:
+		return side, nil
+	default:
+		return "", ErrInvalidSide
+	}
 }
 
 type OfferKey struct {
-	ItemName string
+	ItemName Name
 	Side     Side
 }
 
 type Offer struct {
 	OfferKey
 	Price int64
+}
+
+func NewOffer(key OfferKey, price int64) (Offer, error) {
+	if price < 0 {
+		return Offer{}, ErrInvalidPrice
+	}
+
+	return Offer{OfferKey: key, Price: price}, nil
 }
 
 type PlatformOffer struct {

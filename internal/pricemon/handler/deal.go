@@ -29,9 +29,9 @@ func (h *Handler) ListDeals(w http.ResponseWriter, r *http.Request) {
 	deals := make([]deal, 0, len(found))
 	for _, source := range found {
 		deals = append(deals, deal{
-			Item:         item{ID: source.Item.ID, Name: source.Item.Name},
-			BuyPlatform:  platform{ID: source.BuyPlatform.ID, Name: source.BuyPlatform.Name},
-			SellPlatform: platform{ID: source.SellPlatform.ID, Name: source.SellPlatform.Name},
+			Item:         item{ID: source.Item.ID, Name: source.Item.Name.String()},
+			BuyPlatform:  platform{ID: source.BuyPlatform.ID, Name: source.BuyPlatform.Name.String()},
+			SellPlatform: platform{ID: source.SellPlatform.ID, Name: source.SellPlatform.Name.String()},
 			BuyPrice:     source.BuyPrice,
 			SellPrice:    source.SellPrice,
 			ActualAt:     source.ActualAt,

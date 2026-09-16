@@ -10,9 +10,9 @@ import (
 
 func DealMessage(deal model.Deal) (Message, error) {
 	payload, err := json.Marshal(event.Deal{
-		Item:         deal.Item.Name,
-		BuyPlatform:  deal.BuyPlatform.Name,
-		SellPlatform: deal.SellPlatform.Name,
+		Item:         deal.Item.Name.String(),
+		BuyPlatform:  deal.BuyPlatform.Name.String(),
+		SellPlatform: deal.SellPlatform.Name.String(),
 		BuyPrice:     deal.BuyPrice,
 		SellPrice:    deal.SellPrice,
 		ActualAt:     deal.ActualAt,
@@ -21,5 +21,5 @@ func DealMessage(deal model.Deal) (Message, error) {
 		return Message{}, fmt.Errorf("marshal deal: %w", err)
 	}
 
-	return Message{Key: deal.Item.Name, Payload: payload}, nil
+	return Message{Key: deal.Item.Name.String(), Payload: payload}, nil
 }

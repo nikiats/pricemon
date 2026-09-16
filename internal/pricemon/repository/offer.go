@@ -8,8 +8,8 @@ import (
 	"pricemon/internal/pricemon/repository/db"
 )
 
-func (r *Repository) UpsertItem(ctx context.Context, name string) (model.Item, error) {
-	id, err := r.q(ctx).UpsertItem(ctx, name)
+func (r *Repository) UpsertItem(ctx context.Context, name model.Name) (model.Item, error) {
+	id, err := r.q(ctx).UpsertItem(ctx, name.String())
 	if err != nil {
 		return model.Item{}, fmt.Errorf("upsert item: %w", err)
 	}
@@ -18,9 +18,14 @@ func (r *Repository) UpsertItem(ctx context.Context, name string) (model.Item, e
 }
 
 func (r *Repository) LockItem(ctx context.Context, itemID int64) (model.Item, error) {
-	name, err := r.q(ctx).LockItem(ctx, itemID)
+	raw, err := r.q(ctx).LockItem(ctx, itemID)
 	if err != nil {
 		return model.Item{}, fmt.Errorf("lock item: %w", classify(err))
+	}
+
+	name, err := model.NewName(raw)
+	if err != nil {
+		return model.Item{}, fmt.Errorf("item %d: %w", itemID, err)
 	}
 
 	return model.Item{ID: itemID, Name: name}, nil
@@ -61,9 +66,19 @@ func (r *Repository) ListOffersOfItem(ctx context.Context, itemID int64) ([]mode
 
 	offers := make([]model.PlatformOffer, 0, len(rows))
 	for _, row := range rows {
+		name, err := model.NewName(row.PlatformName)
+		if err != nil {
+			return nil, fmt.Errorf("platform %d: %w", row.PlatformID, err)
+		}
+
+		side, err := model.ParseSide(string(row.Side))
+		if err != nil {
+			return nil, fmt.Errorf("offer of item %d: %w", itemID, err)
+		}
+
 		offers = append(offers, model.PlatformOffer{
-			Platform:  model.Platform{ID: row.PlatformID, Name: row.PlatformName},
-			Side:      model.Side(row.Side),
+			Platform:  model.Platform{ID: row.PlatformID, Name: name},
+			Side:      side,
 			Price:     row.Price,
 			UpdatedAt: row.UpdatedAt.Time,
 		})
