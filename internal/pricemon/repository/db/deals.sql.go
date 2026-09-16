@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const listDeals = `-- name: ListDeals :many
+const listDealsPage = `-- name: ListDealsPage :many
 SELECT
     best_deals.item_id,
     items.name AS item_name,
@@ -27,9 +27,15 @@ JOIN items ON items.id = best_deals.item_id
 JOIN platforms AS buy_platform ON buy_platform.id = best_deals.buy_platform_id
 JOIN platforms AS sell_platform ON sell_platform.id = best_deals.sell_platform_id
 ORDER BY best_deals.profit DESC, best_deals.item_id
+LIMIT $2 OFFSET $1
 `
 
-type ListDealsRow struct {
+type ListDealsPageParams struct {
+	PageOffset int32
+	PageLimit  int32
+}
+
+type ListDealsPageRow struct {
 	ItemID           int64
 	ItemName         string
 	BuyPlatformID    int64
@@ -41,15 +47,15 @@ type ListDealsRow struct {
 	ActualAt         pgtype.Timestamptz
 }
 
-func (q *Queries) ListDeals(ctx context.Context) ([]ListDealsRow, error) {
-	rows, err := q.db.Query(ctx, listDeals)
+func (q *Queries) ListDealsPage(ctx context.Context, arg ListDealsPageParams) ([]ListDealsPageRow, error) {
+	rows, err := q.db.Query(ctx, listDealsPage, arg.PageOffset, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListDealsRow
+	var items []ListDealsPageRow
 	for rows.Next() {
-		var i ListDealsRow
+		var i ListDealsPageRow
 		if err := rows.Scan(
 			&i.ItemID,
 			&i.ItemName,

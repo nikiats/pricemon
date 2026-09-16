@@ -2,20 +2,10 @@ package service
 
 import (
 	"context"
-	"fmt"
 
 	"pricemon/internal/pricemon/model"
 	"pricemon/internal/pricemon/outbox"
 )
-
-func (s *Service) ListDeals(ctx context.Context) ([]model.Deal, error) {
-	deals, err := s.repo.ListDeals(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list deals: %w", err)
-	}
-
-	return deals, nil
-}
 
 func (s *Service) refreshBestDeal(ctx context.Context, itemID int64) error {
 	item, err := s.repo.LockItem(ctx, itemID)

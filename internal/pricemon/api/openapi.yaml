@@ -145,9 +145,29 @@ paths:
       tags: ['Веб-панель']
       security:
         - ServiceAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Сколько сделок вернуть.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 500
+            default: 100
+        - name: offset
+          in: query
+          required: false
+          description: Сколько сделок пропустить от начала списка.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
       responses:
         '200':
-          description: Список возможных сделок
+          description: Страница списка возможных сделок
           content:
             application/json:
               schema:
@@ -158,6 +178,8 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Deal'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
         '500':
           $ref: '#/components/responses/Internal'
   /platforms:

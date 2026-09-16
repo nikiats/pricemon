@@ -44,7 +44,6 @@ type offerRepository interface {
 }
 
 type dealRepository interface {
-	ListDeals(ctx context.Context) ([]model.Deal, error)
 	SaveBestDeal(ctx context.Context, deal model.Deal) (bool, error)
 	DeleteBestDeal(ctx context.Context, itemID int64) error
 	AddOutboxMessage(ctx context.Context, message outbox.Message) error

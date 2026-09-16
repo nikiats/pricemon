@@ -3,30 +3,36 @@ package deal
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 
 	"pricemon/internal/httpx"
-	"pricemon/internal/pricemon/model"
+	"pricemon/internal/pricemon/query"
 )
 
-type Service interface {
-	ListDeals(ctx context.Context) ([]model.Deal, error)
+const (
+	defaultLimit = 100
+	maxLimit     = 500
+)
+
+type Reader interface {
+	Deals(ctx context.Context, page query.Page) ([]query.Deal, error)
 }
 
 type Handler struct {
-	service Service
+	reader Reader
 }
 
-func New(service Service) *Handler {
-	return &Handler{service: service}
+func New(reader Reader) *Handler {
+	return &Handler{reader: reader}
 }
 
-type item struct {
+type platform struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }
 
-type platform struct {
+type item struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
 }
@@ -41,7 +47,13 @@ type dealBody struct {
 }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	found, err := h.service.ListDeals(r.Context())
+	page, ok := requestedPage(r)
+	if !ok {
+		httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest)
+		return
+	}
+
+	found, err := h.reader.Deals(r.Context(), page)
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
@@ -50,9 +62,9 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	deals := make([]dealBody, 0, len(found))
 	for _, source := range found {
 		deals = append(deals, dealBody{
-			Item:         item{ID: source.Item.ID, Name: source.Item.Name.String()},
-			BuyPlatform:  platform{ID: source.BuyPlatform.ID, Name: source.BuyPlatform.Name.String()},
-			SellPlatform: platform{ID: source.SellPlatform.ID, Name: source.SellPlatform.Name.String()},
+			Item:         item{ID: source.ItemID, Name: source.ItemName},
+			BuyPlatform:  platform{ID: source.BuyPlatform.ID, Name: source.BuyPlatform.Name},
+			SellPlatform: platform{ID: source.SellPlatform.ID, Name: source.SellPlatform.Name},
 			BuyPrice:     source.BuyPrice,
 			SellPrice:    source.SellPrice,
 			ActualAt:     source.ActualAt,
@@ -60,4 +72,32 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"deals": deals})
+}
+
+func requestedPage(r *http.Request) (query.Page, bool) {
+	limit, ok := positiveQuery(r, "limit", defaultLimit)
+	if !ok || limit > maxLimit {
+		return query.Page{}, false
+	}
+
+	offset, ok := positiveQuery(r, "offset", 0)
+	if !ok {
+		return query.Page{}, false
+	}
+
+	return query.Page{Limit: limit, Offset: offset}, true
+}
+
+func positiveQuery(r *http.Request, name string, fallback int32) (int32, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return fallback, true
+	}
+
+	value, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || value < 0 {
+		return 0, false
+	}
+
+	return int32(value), true
 }

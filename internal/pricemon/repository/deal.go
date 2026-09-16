@@ -10,42 +10,6 @@ import (
 	"pricemon/internal/pricemon/repository/db"
 )
 
-func (r *Repository) ListDeals(ctx context.Context) ([]model.Deal, error) {
-	rows, err := r.q(ctx).ListDeals(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("list deals: %w", err)
-	}
-
-	deals := make([]model.Deal, 0, len(rows))
-	for _, row := range rows {
-		itemName, err := model.NewName(row.ItemName)
-		if err != nil {
-			return nil, fmt.Errorf("stored item %d has invalid name %q", row.ItemID, row.ItemName)
-		}
-
-		buyName, err := model.NewName(row.BuyPlatformName)
-		if err != nil {
-			return nil, fmt.Errorf("stored platform %d has invalid name %q", row.BuyPlatformID, row.BuyPlatformName)
-		}
-
-		sellName, err := model.NewName(row.SellPlatformName)
-		if err != nil {
-			return nil, fmt.Errorf("stored platform %d has invalid name %q", row.SellPlatformID, row.SellPlatformName)
-		}
-
-		deals = append(deals, model.Deal{
-			Item:         model.Item{ID: row.ItemID, Name: itemName},
-			BuyPlatform:  model.Platform{ID: row.BuyPlatformID, Name: buyName},
-			SellPlatform: model.Platform{ID: row.SellPlatformID, Name: sellName},
-			BuyPrice:     row.BuyPrice,
-			SellPrice:    row.SellPrice,
-			ActualAt:     row.ActualAt.Time,
-		})
-	}
-
-	return deals, nil
-}
-
 func (r *Repository) SaveBestDeal(ctx context.Context, deal model.Deal) (bool, error) {
 	affected, err := r.q(ctx).UpsertBestDeal(ctx, db.UpsertBestDealParams{
 		ItemID:         deal.Item.ID,
