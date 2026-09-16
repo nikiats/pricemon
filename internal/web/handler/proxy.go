@@ -21,7 +21,10 @@ func newProxy(rawURL, serviceToken string) (*httputil.ReverseProxy, error) {
 			r.SetURL(target)
 			r.Out.Host = target.Host
 			r.SetXForwarded()
-			r.Out.Header.Del("X-User-Id")
+			r.Out.Header.Del(httpx.ActorHeader)
+			if actor, ok := httpx.Actor(r.In.Context()); ok {
+				r.Out.Header.Set(httpx.ActorHeader, actor)
+			}
 			r.Out.Header.Set("Authorization", "Bearer "+serviceToken)
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {

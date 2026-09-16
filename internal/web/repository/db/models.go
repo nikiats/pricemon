@@ -9,6 +9,11 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type RevokedToken struct {
+	ID        uuid.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
 type User struct {
 	ID                uuid.UUID
 	Email             string

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -25,10 +24,6 @@ func generateAPIKey() (string, error) {
 func hashAPIKey(key string) []byte {
 	sum := sha256.Sum256([]byte(key))
 	return sum[:]
-}
-
-func (s *Service) IsServiceToken(token string) bool {
-	return subtle.ConstantTimeCompare([]byte(token), s.serviceToken) == 1
 }
 
 func (s *Service) ResolveCollector(ctx context.Context, apiKey string) (model.Collector, error) {

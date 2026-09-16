@@ -13,6 +13,7 @@ import (
 	"pricemon/internal/dealmanager/repository"
 	"pricemon/internal/dealmanager/repository/migrations"
 	"pricemon/internal/dealmanager/service"
+	"pricemon/internal/httpx"
 )
 
 func main() {
@@ -38,13 +39,13 @@ func run() error {
 	}
 	defer pool.Close()
 
-	svc := service.New(repository.New(pool), []byte(cfg.Service.Token))
+	svc := service.New(repository.New(pool))
 
 	deals := consumer.New(cfg.Kafka.Brokers, cfg.Kafka.DealsTopic, cfg.Consumer.GroupID, svc)
 	defer func() { _ = deals.Close() }()
 
 	mux := http.NewServeMux()
-	handler.New(svc).Register(mux)
+	handler.New(svc, httpx.NewServiceTokens(cfg.Service.Tokens)).Register(mux)
 
 	return app.Run(ctx, app.Service{
 		Port:    cfg.Server.Port,

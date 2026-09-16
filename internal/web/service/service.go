@@ -15,12 +15,16 @@ import (
 var (
 	ErrEmailTaken         = apperr.New(apperr.Conflict, "email_taken", "email already taken")
 	ErrInvalidCredentials = apperr.New(apperr.Unauthorized, "invalid_credentials", "invalid email or password")
+	ErrInvalidToken       = apperr.New(apperr.Unauthorized, "unauthorized", "invalid or revoked token")
 )
 
 type userRepository interface {
 	Create(ctx context.Context, email, passwordHash string) (model.User, error)
 	GetByEmail(ctx context.Context, email string) (model.User, error)
 	GetByID(ctx context.Context, id string) (model.User, error)
+
+	RevokeToken(ctx context.Context, id string, expiresAt time.Time) error
+	IsTokenRevoked(ctx context.Context, id string) (bool, error)
 }
 
 type Service struct {

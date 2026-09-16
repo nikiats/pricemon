@@ -14,7 +14,8 @@ const maxBodyBytes = 1 << 20
 type webService interface {
 	CreateUser(ctx context.Context, email string, password string) (model.User, error)
 	Authenticate(ctx context.Context, email string, password string) (model.Session, error)
-	ParseToken(token string) (string, error)
+	AuthorizeToken(ctx context.Context, token string) (model.Principal, error)
+	RevokeToken(ctx context.Context, principal model.Principal) error
 	HasAdminPrivilege(ctx context.Context, userID string) (bool, error)
 }
 
@@ -94,6 +95,17 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) Logout(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	principal, ok := contextPrincipal(r.Context())
+	if !ok {
+		httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
+		return
+	}
+
+	if err := h.service.RevokeToken(r.Context(), principal); err != nil {
+		httpx.WriteAppError(w, r, err)
+		return
+	}
+
 	w.WriteHeader(http.StatusNoContent)
 }

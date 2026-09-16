@@ -14,11 +14,16 @@ func (h *Handler) ServiceAuth(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		if !h.service.IsServiceToken(token) {
+		if !h.tokens.Match(token) {
 			httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden)
 			return
 		}
 
-		next(w, r)
+		ctx := r.Context()
+		if actor := r.Header.Get(httpx.ActorHeader); actor != "" {
+			ctx = httpx.WithActor(ctx, actor)
+		}
+
+		next(w, r.WithContext(ctx))
 	}
 }

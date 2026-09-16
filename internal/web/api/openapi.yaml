@@ -87,6 +87,9 @@ paths:
   /sessions/current:
     delete:
       summary: Выйти из системы
+      description: >-
+        Отзывает предъявленный токен: он перестаёт приниматься до истечения
+        своего срока.
       operationId: deleteCurrentSession
       description: >-
         Завершает сессию, которой принадлежит предъявленный токен доступа.

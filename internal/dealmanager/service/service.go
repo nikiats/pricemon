@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/subtle"
 
 	"pricemon/internal/apperr"
 	"pricemon/internal/dealmanager/model"
@@ -16,17 +15,9 @@ type dealmanagerRepository interface {
 }
 
 type Service struct {
-	repo         dealmanagerRepository
-	serviceToken []byte
+	repo dealmanagerRepository
 }
 
-func New(repo dealmanagerRepository, serviceToken []byte) *Service {
-	return &Service{
-		repo:         repo,
-		serviceToken: serviceToken,
-	}
-}
-
-func (s *Service) IsServiceToken(token string) bool {
-	return subtle.ConstantTimeCompare([]byte(token), s.serviceToken) == 1
+func New(repo dealmanagerRepository) *Service {
+	return &Service{repo: repo}
 }

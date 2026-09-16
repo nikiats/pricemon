@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"pricemon/internal/httpx"
 )
 
 const (
@@ -62,7 +64,7 @@ func observe(next http.Handler) http.Handler {
 			id = uuid.NewString()
 		}
 
-		ctx := withRequestID(r.Context(), id)
+		ctx := httpx.WithRequestID(r.Context(), id)
 		w.Header().Set(requestIDHeader, id)
 
 		writer := &statusWriter{ResponseWriter: w, status: http.StatusOK}

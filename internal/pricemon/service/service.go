@@ -58,13 +58,9 @@ type pricemonRepository interface {
 }
 
 type Service struct {
-	repo         pricemonRepository
-	serviceToken []byte
+	repo pricemonRepository
 }
 
-func New(repo pricemonRepository, serviceToken []byte) *Service {
-	return &Service{
-		repo:         repo,
-		serviceToken: serviceToken,
-	}
+func New(repo pricemonRepository) *Service {
+	return &Service{repo: repo}
 }

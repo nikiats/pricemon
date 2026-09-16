@@ -6,6 +6,8 @@ import (
 	"pricemon/internal/pricemon/handler/deal"
 	"pricemon/internal/pricemon/handler/offer"
 	"pricemon/internal/pricemon/handler/platform"
+
+	"pricemon/internal/httpx"
 )
 
 type pricemonService interface {
@@ -23,9 +25,9 @@ type Handler struct {
 	deal      *deal.Handler
 }
 
-func New(service pricemonService, deals deal.Reader) *Handler {
+func New(service pricemonService, deals deal.Reader, tokens httpx.ServiceTokens) *Handler {
 	return &Handler{
-		auth:      auth.New(service),
+		auth:      auth.New(service, tokens),
 		offer:     offer.New(service),
 		platform:  platform.New(service),
 		collector: collector.New(service),

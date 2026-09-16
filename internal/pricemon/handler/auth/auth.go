@@ -11,16 +11,16 @@ import (
 type platformIDKey struct{}
 
 type Service interface {
-	IsServiceToken(token string) bool
 	ResolveCollector(ctx context.Context, apiKey string) (model.Collector, error)
 }
 
 type Middleware struct {
 	service Service
+	tokens  httpx.ServiceTokens
 }
 
-func New(service Service) *Middleware {
-	return &Middleware{service: service}
+func New(service Service, tokens httpx.ServiceTokens) *Middleware {
+	return &Middleware{service: service, tokens: tokens}
 }
 
 func (m *Middleware) Collector(next http.HandlerFunc) http.HandlerFunc {
@@ -49,12 +49,17 @@ func (m *Middleware) Service(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		if !m.service.IsServiceToken(token) {
+		if !m.tokens.Match(token) {
 			httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden)
 			return
 		}
 
-		next(w, r)
+		ctx := r.Context()
+		if actor := r.Header.Get(httpx.ActorHeader); actor != "" {
+			ctx = httpx.WithActor(ctx, actor)
+		}
+
+		next(w, r.WithContext(ctx))
 	}
 }
 

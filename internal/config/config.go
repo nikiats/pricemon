@@ -26,7 +26,7 @@ type Kafka struct {
 }
 
 type Service struct {
-	Token string `env:"SERVICE_TOKEN,required"`
+	Tokens []string `env:"SERVICE_TOKEN,required" envSeparator:","`
 }
 
 func Load[T any](cfg *T) error {
