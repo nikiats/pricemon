@@ -2,47 +2,36 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"net/http"
-	"strconv"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
+	"pricemon/internal/app"
 	"pricemon/internal/web/config"
 	"pricemon/internal/web/handler"
 	"pricemon/internal/web/repository"
-	"pricemon/internal/web/service"
-
-	"pricemon/internal/migration"
 	"pricemon/internal/web/repository/migrations"
+	"pricemon/internal/web/service"
 )
 
 func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
 	cfg, err := config.Load()
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, cfg.DB.URL)
+
+	pool, err := app.Postgres(ctx, cfg.DB, migrations.MigrationsFS)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer pool.Close()
-	if err := pool.Ping(ctx); err != nil {
-		log.Fatal(err)
-	}
-
-	var migrateOnStart bool
-	if migrateOnStart, err = strconv.ParseBool(cfg.DB.MigrateOnStart); err != nil {
-		log.Fatal(fmt.Errorf("could not parse DATABASE_MIGRATE: %w", err))
-	}
-	if migrateOnStart {
-		if err = migration.Migrate(pool, migrations.MigrationsFS); err != nil {
-			log.Fatal(err)
-		}
-	}
 
 	svc := service.New(
 		repository.NewUserRepository(pool),
@@ -53,11 +42,11 @@ func main() {
 
 	h, err := handler.New(svc, cfg.Upstreams)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	mux := http.NewServeMux()
 	h.Register(mux)
 
-	log.Fatal(http.ListenAndServe(":"+cfg.Server.Port, mux))
+	return app.Run(ctx, cfg.Server.Port, mux)
 }

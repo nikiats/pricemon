@@ -10,8 +10,8 @@ type Server struct {
 }
 
 type DB struct {
-	URL string `env:"DATABASE_URL,required"`
-	MigrateOnStart string `env:"DATABASE_MIGRATE,required"`
+	URL            string `env:"DATABASE_URL,required"`
+	MigrateOnStart bool   `env:"DATABASE_MIGRATE,required"`
 }
 
 type Kafka struct {
