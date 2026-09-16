@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"pricemon/internal/httpx"
 	"time"
 )
 
@@ -38,5 +39,5 @@ func (h *Handler) ListDeals(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"deals": deals})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"deals": deals})
 }

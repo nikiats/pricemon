@@ -3,29 +3,28 @@ package handler
 import (
 	"context"
 	"net/http"
-	"strings"
+
+	"pricemon/internal/httpx"
 )
 
-type ctxKey string
-
-const userIDKey ctxKey = "userID"
+type userIDKey struct{}
 
 func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		parts := strings.Split(r.Header.Get("Authorization"), " ")
-		if len(parts) != 2 || parts[0] != "Bearer" {
-			writeError(w, http.StatusUnauthorized, codeUnauthorized)
+		token, ok := httpx.BearerToken(r)
+		if !ok {
+			httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 			return
 		}
 
-		userID, err := h.service.ParseToken(parts[1])
+		userID, err := h.service.ParseToken(token)
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, codeUnauthorized)
+			httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 			return
 		}
 
-		ctx := context.WithValue(r.Context(), userIDKey, userID)
-		next.ServeHTTP(w, r.WithContext(ctx))
+		ctx := context.WithValue(r.Context(), userIDKey{}, userID)
+		next(w, r.WithContext(ctx))
 	}
 }
 
@@ -38,14 +37,14 @@ func (h *Handler) RequireAdmin(next http.HandlerFunc) http.HandlerFunc {
 		case err != nil:
 			writeServiceError(w, r, err)
 		case !allowed:
-			writeError(w, http.StatusForbidden, codeForbidden)
+			httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden)
 		default:
-			next.ServeHTTP(w, r)
+			next(w, r)
 		}
 	}
 }
 
 func contextUserID(ctx context.Context) (string, bool) {
-	id, ok := ctx.Value(userIDKey).(string)
+	id, ok := ctx.Value(userIDKey{}).(string)
 	return id, ok
 }

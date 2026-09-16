@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"pricemon/internal/httpx"
 
 	"pricemon/internal/pricemon/model"
 )
@@ -32,7 +33,7 @@ func (h *Handler) PutOffer(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Price int64 `json:"price"`
 	}
-	if !decodeBody(w, r, &body) {
+	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return
 	}
 
@@ -53,11 +54,11 @@ func (h *Handler) PutOffer(w http.ResponseWriter, r *http.Request) {
 	response := offer{Name: key.ItemName.String(), Side: string(key.Side), Price: set.Price}
 	if result.Created > 0 {
 		w.Header().Set("Location", r.URL.Path)
-		writeJSON(w, http.StatusCreated, response)
+		httpx.WriteJSON(w, http.StatusCreated, response)
 		return
 	}
 
-	writeJSON(w, http.StatusOK, response)
+	httpx.WriteJSON(w, http.StatusOK, response)
 }
 
 func (h *Handler) DeleteOffer(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +78,7 @@ func (h *Handler) DeleteOffer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if result.Deleted == 0 {
-		writeError(w, http.StatusNotFound, codeNotFound)
+		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound)
 		return
 	}
 
@@ -87,7 +88,7 @@ func (h *Handler) DeleteOffer(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 	platformID, ok := contextPlatformID(r.Context())
 	if !ok {
-		writeError(w, http.StatusUnauthorized, codeUnauthorized)
+		httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 		return
 	}
 
@@ -95,12 +96,12 @@ func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 		Set    []offer    `json:"set"`
 		Delete []offerKey `json:"delete"`
 	}
-	if !decodeBody(w, r, &body) {
+	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return
 	}
 
 	if len(body.Set) == 0 && len(body.Delete) == 0 {
-		writeError(w, http.StatusUnprocessableEntity, codeInvalidRequest)
+		httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest)
 		return
 	}
 
@@ -141,7 +142,7 @@ func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, offerBatchResult{
+	httpx.WriteJSON(w, http.StatusOK, offerBatchResult{
 		Created:  result.Created,
 		Replaced: result.Replaced,
 		Deleted:  result.Deleted,
@@ -151,13 +152,13 @@ func (h *Handler) PostOffersBatch(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) offerAddress(w http.ResponseWriter, r *http.Request) (int64, model.OfferKey, bool) {
 	platformID, ok := contextPlatformID(r.Context())
 	if !ok {
-		writeError(w, http.StatusUnauthorized, codeUnauthorized)
+		httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 		return 0, model.OfferKey{}, false
 	}
 
 	key, err := offerKeyOf(r.PathValue("itemName"), r.PathValue("side"))
 	if err != nil {
-		writeError(w, http.StatusNotFound, codeNotFound)
+		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound)
 		return 0, model.OfferKey{}, false
 	}
 

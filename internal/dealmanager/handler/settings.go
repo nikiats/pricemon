@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"pricemon/internal/httpx"
 	"time"
 
 	"pricemon/internal/dealmanager/model"
@@ -21,12 +22,12 @@ func (h *Handler) GetSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, toSettings(found))
+	httpx.WriteJSON(w, http.StatusOK, toSettings(found))
 }
 
 func (h *Handler) PutSettings(w http.ResponseWriter, r *http.Request) {
 	var body settings
-	if !decodeBody(w, r, &body) {
+	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return
 	}
 
@@ -41,7 +42,7 @@ func (h *Handler) PutSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, toSettings(updated))
+	httpx.WriteJSON(w, http.StatusOK, toSettings(updated))
 }
 
 func toSettings(source model.Settings) settings {

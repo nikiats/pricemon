@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"pricemon/internal/httpx"
 	"strconv"
 	"time"
 
@@ -41,14 +42,14 @@ func (h *Handler) ListPlatforms(w http.ResponseWriter, r *http.Request) {
 		platforms = append(platforms, platform{ID: item.ID, Name: item.Name.String()})
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"platforms": platforms})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"platforms": platforms})
 }
 
 func (h *Handler) CreatePlatform(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name string `json:"name"`
 	}
-	if !decodeBody(w, r, &body) {
+	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return
 	}
 
@@ -65,13 +66,13 @@ func (h *Handler) CreatePlatform(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Location", "/platforms/"+strconv.FormatInt(created.ID, 10))
-	writeJSON(w, http.StatusCreated, platform{ID: created.ID, Name: created.Name.String()})
+	httpx.WriteJSON(w, http.StatusCreated, platform{ID: created.ID, Name: created.Name.String()})
 }
 
 func (h *Handler) DeletePlatform(w http.ResponseWriter, r *http.Request) {
 	platformID, ok := pathInt(r, "platformId")
 	if !ok {
-		writeError(w, http.StatusNotFound, codeNotFound)
+		httpx.WriteError(w, http.StatusNotFound, httpx.CodeNotFound)
 		return
 	}
 
@@ -86,7 +87,7 @@ func (h *Handler) DeletePlatform(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) ListCollectors(w http.ResponseWriter, r *http.Request) {
 	platformID, ok := queryID(r, "platformId")
 	if !ok {
-		writeError(w, http.StatusUnprocessableEntity, codeInvalidRequest)
+		httpx.WriteError(w, http.StatusUnprocessableEntity, httpx.CodeInvalidRequest)
 		return
 	}
 
@@ -101,7 +102,7 @@ func (h *Handler) ListCollectors(w http.ResponseWriter, r *http.Request) {
 		collectors = append(collectors, toCollector(item.ID, item.PlatformID, item.Name.String(), item.CreatedAt))
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"collectors": collectors})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"collectors": collectors})
 }
 
 func (h *Handler) CreateCollector(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +110,7 @@ func (h *Handler) CreateCollector(w http.ResponseWriter, r *http.Request) {
 		PlatformID int64  `json:"platformId"`
 		Name       string `json:"name"`
 	}
-	if !decodeBody(w, r, &body) {
+	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return
 	}
 
@@ -126,7 +127,7 @@ func (h *Handler) CreateCollector(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Location", "/collectors/"+created.ID)
-	writeJSON(w, http.StatusCreated, collectorWithKey{
+	httpx.WriteJSON(w, http.StatusCreated, collectorWithKey{
 		collector: toCollector(created.ID, created.PlatformID, created.Name.String(), created.CreatedAt),
 		APIKey:    created.APIKey,
 	})
@@ -148,7 +149,7 @@ func (h *Handler) RotateCollectorAPIKey(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, apiKey{APIKey: key})
+	httpx.WriteJSON(w, http.StatusCreated, apiKey{APIKey: key})
 }
 
 func toCollector(id string, platformID int64, name string, createdAt time.Time) collector {

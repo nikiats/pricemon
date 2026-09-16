@@ -2,12 +2,14 @@ package handler
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 
+	"pricemon/internal/httpx"
 	"pricemon/internal/web/config"
 	"pricemon/internal/web/model"
 )
+
+const maxBodyBytes = 1 << 20
 
 type webService interface {
 	CreateUser(ctx context.Context, email string, password string) (model.User, error)
@@ -52,10 +54,10 @@ type session struct {
 
 func decodeCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {
 	var body credentials
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeError(w, http.StatusUnprocessableEntity, codeInvalidJSON)
+	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return body, false
 	}
+
 	return body, true
 }
 
@@ -86,14 +88,10 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := session{
+	httpx.WriteJSON(w, http.StatusCreated, session{
 		AccessToken: issued.AccessToken,
 		ExpiresIn:   issued.ExpiresIn,
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(resp)
+	})
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, _ *http.Request) {

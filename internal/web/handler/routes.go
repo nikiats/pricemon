@@ -1,19 +1,12 @@
 package handler
 
-import "net/http"
+import (
+	"net/http"
+
+	"pricemon/internal/httpx"
+)
 
 const apiPrefix = "/v1"
-
-type middleware func(http.HandlerFunc) http.HandlerFunc
-
-func middlewareChain(middlewareFuncs ...middleware) middleware {
-	return func(final http.HandlerFunc) http.HandlerFunc {
-		for i := len(middlewareFuncs) - 1; i >= 0; i-- {
-			final = middlewareFuncs[i](final)
-		}
-		return final
-	}
-}
 
 func (h *Handler) Register(mux *http.ServeMux) {
 	h.registerPages(mux)
@@ -36,8 +29,8 @@ func (h *Handler) registerPages(mux *http.ServeMux) {
 }
 
 func (h *Handler) registerAPI(mux *http.ServeMux) {
-	authorized := middlewareChain(h.AuthMiddleware)
-	adminOnly := middlewareChain(authorized, h.RequireAdmin)
+	authorized := httpx.Chain(h.AuthMiddleware)
+	adminOnly := httpx.Chain(authorized, h.RequireAdmin)
 
 	mux.HandleFunc("POST /users", h.Signup)
 	mux.HandleFunc("POST /sessions", h.Login)

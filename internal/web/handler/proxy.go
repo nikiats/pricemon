@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"pricemon/internal/httpx"
 )
 
 func newProxy(rawURL, serviceToken string) (*httputil.ReverseProxy, error) {
@@ -23,7 +24,7 @@ func newProxy(rawURL, serviceToken string) (*httputil.ReverseProxy, error) {
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			slog.Error("upstream failed", "method", r.Method, "path", r.URL.Path, "error", err)
-			writeError(w, http.StatusBadGateway, codeUpstreamUnavailable)
+			httpx.WriteError(w, http.StatusBadGateway, codeUpstreamUnavailable)
 		},
 	}, nil
 }
