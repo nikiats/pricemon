@@ -1,5 +1,11 @@
+const PAGE_SIZE = 100;
+
 const tableBody = document.querySelector('#summary');
 const status = document.querySelector('#status');
+const loadMore = document.querySelector('#load-more');
+
+let offset = 0;
+let loading = false;
 
 const text = value => value ?? '—';
 
@@ -53,20 +59,35 @@ function addRows(deals) {
 }
 
 async function load() {
+	if (loading) return;
+
+	loading = true;
+	loadMore.disabled = true;
 	status.textContent = 'Загрузка…';
 
 	try {
-		const response = await fetch('/v1/summary', { headers: authHeaders() });
+		const query = new URLSearchParams({ limit: PAGE_SIZE, offset });
+		const response = await fetch(`/v1/summary?${query}`, { headers: authHeaders() });
 		if (!response.ok) throw new Error('request failed');
 
 		const page = await response.json();
-		tableBody.replaceChildren();
-		addRows(page.deals ?? []);
+		const deals = page.deals ?? [];
+
+		addRows(deals);
+		offset += deals.length;
+
+		loadMore.hidden = deals.length < PAGE_SIZE;
 		status.textContent = tableBody.rows.length ? '' : 'Сделки не найдены';
 	} catch {
 		status.textContent = 'Не удалось загрузить сделки';
+		loadMore.hidden = offset === 0;
+	} finally {
+		loading = false;
+		loadMore.disabled = false;
 	}
 }
+
+loadMore.addEventListener('click', load);
 
 if (requireAuth()) {
 	renderSession();

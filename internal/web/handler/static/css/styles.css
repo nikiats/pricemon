@@ -180,6 +180,10 @@ td:first-child {
 	color: #666;
 }
 
+#load-more {
+	margin-top: 10px;
+}
+
 .form-error {
 	min-height: 18px;
 	margin: 0;
