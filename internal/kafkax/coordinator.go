@@ -3,6 +3,8 @@ package kafkax
 import (
 	"context"
 	"log/slog"
+	"net"
+	"strconv"
 	"time"
 
 	"github.com/segmentio/kafka-go"
@@ -16,14 +18,8 @@ const (
 func AwaitCoordinator(ctx context.Context, brokers []string, groupID string) error {
 	client := &kafka.Client{Addr: kafka.TCP(brokers...), Timeout: coordinatorTimeout}
 
-	request := &kafka.FindCoordinatorRequest{
-		Addr:    client.Addr,
-		Key:     groupID,
-		KeyType: kafka.CoordinatorKeyTypeConsumer,
-	}
-
 	for {
-		err := findCoordinator(ctx, client, request)
+		err := probeCoordinator(ctx, client, groupID)
 		if err == nil {
 			return nil
 		}
@@ -38,11 +34,34 @@ func AwaitCoordinator(ctx context.Context, brokers []string, groupID string) err
 	}
 }
 
-func findCoordinator(ctx context.Context, client *kafka.Client, request *kafka.FindCoordinatorRequest) error {
-	response, err := client.FindCoordinator(ctx, request)
+func probeCoordinator(ctx context.Context, client *kafka.Client, groupID string) error {
+	found, err := client.FindCoordinator(ctx, &kafka.FindCoordinatorRequest{
+		Addr:    client.Addr,
+		Key:     groupID,
+		KeyType: kafka.CoordinatorKeyTypeConsumer,
+	})
+	if err != nil {
+		return err
+	}
+	if found.Error != nil {
+		return found.Error
+	}
+
+	address := net.JoinHostPort(found.Coordinator.Host, strconv.Itoa(found.Coordinator.Port))
+
+	described, err := client.DescribeGroups(ctx, &kafka.DescribeGroupsRequest{
+		Addr:     kafka.TCP(address),
+		GroupIDs: []string{groupID},
+	})
 	if err != nil {
 		return err
 	}
 
-	return response.Error
+	for _, group := range described.Groups {
+		if group.Error != nil {
+			return group.Error
+		}
+	}
+
+	return nil
 }
