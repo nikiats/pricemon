@@ -35,6 +35,8 @@ services:
       args:
         SERVICE: pricemon
     container_name: pricemon_pricemon
+    ports:
+      - "8081:8080"
     env_file:
       - .env
     environment:
@@ -61,6 +63,8 @@ services:
       args:
         SERVICE: dealmanager
     container_name: pricemon_dealmanager
+    ports:
+      - "8082:8080"
     env_file:
       - .env
     environment:
