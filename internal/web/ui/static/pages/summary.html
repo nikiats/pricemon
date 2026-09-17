@@ -4,7 +4,9 @@
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Сводная таблица — Gopricemon</title>
-	<link rel="stylesheet" href="/css/styles.css">
+	<link rel="stylesheet" href="/css/base.css">
+	<link rel="stylesheet" href="/css/components.css">
+	<link rel="stylesheet" href="/css/pages.css">
 </head>
 <body>
 	<header>
@@ -21,13 +23,15 @@
 	<div class="table-wrap">
 		<table>
 			<thead><tr><th>Предмет</th><th>Площадки</th><th>Цены</th><th>Разница</th></tr></thead>
-			<tbody id="summary"></tbody>
+			<tbody id="rows"></tbody>
 		</table>
 	</div>
 	<p id="status" aria-live="polite"></p>
-	<button type="button" id="load-more" hidden>Показать ещё</button>
+	<button type="button" id="load-more" class="load-more" hidden>Показать ещё</button>
 
 	<script src="/js/session.js"></script>
+	<script src="/js/api.js"></script>
+	<script src="/js/ui.js"></script>
 	<script src="/js/summary.js"></script>
 </body>
 </html>

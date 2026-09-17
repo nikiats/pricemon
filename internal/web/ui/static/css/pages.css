@@ -1,0 +1,25 @@
+.home, .auth {
+	display: grid;
+	gap: 22px;
+}
+
+.auth { max-width: 320px; }
+
+.auth-form {
+	display: grid;
+	gap: 14px;
+}
+
+.panel {
+	display: grid;
+	gap: 12px;
+	margin-bottom: 30px;
+}
+
+.platforms, .prices { white-space: nowrap; }
+
+.arrow { color: #999; padding: 0 5px; }
+
+.difference { font-weight: 700; white-space: nowrap; }
+.positive { color: #19723b; }
+.negative { color: #a42626; }

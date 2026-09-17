@@ -1,4 +1,4 @@
-package handler
+package auth
 
 import (
 	"context"
@@ -10,7 +10,20 @@ import (
 
 type principalKey struct{}
 
-func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
+type Service interface {
+	AuthorizeToken(ctx context.Context, token string) (model.Principal, error)
+	User(ctx context.Context, id string) (model.User, error)
+}
+
+type Middleware struct {
+	service Service
+}
+
+func New(service Service) *Middleware {
+	return &Middleware{service: service}
+}
+
+func (m *Middleware) Authorized(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, ok := httpx.BearerToken(r)
 		if !ok {
@@ -18,7 +31,7 @@ func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		principal, err := h.service.AuthorizeToken(r.Context(), token)
+		principal, err := m.service.AuthorizeToken(r.Context(), token)
 		if err != nil {
 			httpx.WriteAppError(w, r, err)
 			return
@@ -29,23 +42,25 @@ func (h *Handler) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (h *Handler) RequireAdmin(next http.HandlerFunc) http.HandlerFunc {
+func (m *Middleware) Admin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		principal, _ := contextPrincipal(r.Context())
+		principal, _ := Principal(r.Context())
 
-		allowed, err := h.service.HasAdminPrivilege(r.Context(), principal.UserID)
-		switch {
-		case err != nil:
+		user, err := m.service.User(r.Context(), principal.UserID)
+		if err != nil {
 			httpx.WriteAppError(w, r, err)
-		case !allowed:
-			httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden)
-		default:
-			next(w, r)
+			return
 		}
+		if !user.HasAdminPrivilege {
+			httpx.WriteError(w, http.StatusForbidden, httpx.CodeForbidden)
+			return
+		}
+
+		next(w, r)
 	}
 }
 
-func contextPrincipal(ctx context.Context) (model.Principal, bool) {
+func Principal(ctx context.Context) (model.Principal, bool) {
 	principal, ok := ctx.Value(principalKey{}).(model.Principal)
 	return principal, ok
 }

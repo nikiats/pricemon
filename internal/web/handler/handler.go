@@ -1,111 +1,45 @@
 package handler
 
 import (
-	"context"
-	"net/http"
-
-	"pricemon/internal/httpx"
 	"pricemon/internal/web/config"
-	"pricemon/internal/web/model"
+	"pricemon/internal/web/handler/auth"
+	"pricemon/internal/web/handler/proxy"
+	"pricemon/internal/web/handler/session"
+	"pricemon/internal/web/handler/user"
 )
 
-const maxBodyBytes = 1 << 20
+const apiPrefix = "/v1"
 
 type webService interface {
-	CreateUser(ctx context.Context, email string, password string) (model.User, error)
-	Authenticate(ctx context.Context, email string, password string) (model.Session, error)
-	AuthorizeToken(ctx context.Context, token string) (model.Principal, error)
-	RevokeToken(ctx context.Context, principal model.Principal) error
-	HasAdminPrivilege(ctx context.Context, userID string) (bool, error)
+	auth.Service
+	session.Service
+	user.Service
 }
 
 type Handler struct {
-	service     webService
-	pricemon    http.Handler
-	dealmanager http.Handler
+	auth        *auth.Middleware
+	user        *user.Handler
+	session     *session.Handler
+	pricemon    *proxy.Upstream
+	dealmanager *proxy.Upstream
 }
 
 func New(service webService, upstreams config.Upstreams) (*Handler, error) {
-	pricemon, err := newProxy(upstreams.Pricemon, upstreams.PricemonToken)
+	pricemon, err := proxy.New(upstreams.Pricemon, upstreams.PricemonToken, apiPrefix)
 	if err != nil {
 		return nil, err
 	}
 
-	dealmanager, err := newProxy(upstreams.Dealmanager, upstreams.DealmanagerToken)
+	dealmanager, err := proxy.New(upstreams.Dealmanager, upstreams.DealmanagerToken, apiPrefix)
 	if err != nil {
 		return nil, err
 	}
 
 	return &Handler{
-		service:     service,
+		auth:        auth.New(service),
+		user:        user.New(service),
+		session:     session.New(service),
 		pricemon:    pricemon,
 		dealmanager: dealmanager,
 	}, nil
-}
-
-type credentials struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-type session struct {
-	AccessToken string `json:"accessToken"`
-	ExpiresIn   int64  `json:"expiresIn"`
-}
-
-func decodeCredentials(w http.ResponseWriter, r *http.Request) (credentials, bool) {
-	var body credentials
-	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
-		return body, false
-	}
-
-	return body, true
-}
-
-func (h *Handler) Signup(w http.ResponseWriter, r *http.Request) {
-	body, ok := decodeCredentials(w, r)
-	if !ok {
-		return
-	}
-
-	_, err := h.service.CreateUser(r.Context(), body.Email, body.Password)
-	if err != nil {
-		httpx.WriteAppError(w, r, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusCreated)
-}
-
-func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
-	body, ok := decodeCredentials(w, r)
-	if !ok {
-		return
-	}
-
-	issued, err := h.service.Authenticate(r.Context(), body.Email, body.Password)
-	if err != nil {
-		httpx.WriteAppError(w, r, err)
-		return
-	}
-
-	httpx.WriteJSON(w, http.StatusCreated, session{
-		AccessToken: issued.AccessToken,
-		ExpiresIn:   issued.ExpiresIn,
-	})
-}
-
-func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	principal, ok := contextPrincipal(r.Context())
-	if !ok {
-		httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
-		return
-	}
-
-	if err := h.service.RevokeToken(r.Context(), principal); err != nil {
-		httpx.WriteAppError(w, r, err)
-		return
-	}
-
-	w.WriteHeader(http.StatusNoContent)
 }

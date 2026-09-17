@@ -1,36 +1,22 @@
 const PAGE_SIZE = 100;
 
-const tableBody = document.querySelector('#summary');
-const status = document.querySelector('#status');
+const rows = document.querySelector('#rows');
 const loadMore = document.querySelector('#load-more');
 
 let offset = 0;
 let loading = false;
 
-const text = value => value ?? '—';
-
-function price(value) {
-	if (value == null) return '—';
-	return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 }).format(Number(value));
-}
-
 function difference(buy, sell) {
-	if (buy == null || sell == null) return { value: '—', className: '' };
+	if (buy === null || sell === null) return { value: '—', className: '' };
+
 	const amount = Number(sell) - Number(buy);
 	return {
-		value: `${amount > 0 ? '+' : ''}${price(amount)}`,
+		value: `${amount > 0 ? '+' : ''}${number(amount)}`,
 		className: amount > 0 ? 'positive' : amount < 0 ? 'negative' : '',
 	};
 }
 
-function cell(className, content) {
-	const element = document.createElement('td');
-	element.className = className;
-	element.textContent = content;
-	return element;
-}
-
-function platformCell(deal) {
+function platformsCell(deal) {
 	const element = document.createElement('td');
 	element.className = 'platforms';
 	element.append(text(deal.buyPlatform?.name));
@@ -45,16 +31,16 @@ function platformCell(deal) {
 
 function addRows(deals) {
 	for (const deal of deals) {
-		const row = document.createElement('tr');
 		const delta = difference(deal.buyPrice, deal.sellPrice);
+		const row = document.createElement('tr');
 
 		row.append(
-			cell('', text(deal.item?.name)),
-			platformCell(deal),
-			cell('prices', `${price(deal.buyPrice)} → ${price(deal.sellPrice)}`),
+			cell('name', text(deal.item?.name)),
+			platformsCell(deal),
+			cell('prices', `${number(deal.buyPrice)} → ${number(deal.sellPrice)}`),
 			cell(`difference ${delta.className}`, delta.value),
 		);
-		tableBody.append(row);
+		rows.append(row);
 	}
 }
 
@@ -63,23 +49,20 @@ async function load() {
 
 	loading = true;
 	loadMore.disabled = true;
-	status.textContent = 'Загрузка…';
+	status('Загрузка…');
 
 	try {
 		const query = new URLSearchParams({ limit: PAGE_SIZE, offset });
-		const response = await fetch(`/v1/summary?${query}`, { headers: authHeaders() });
-		if (!response.ok) throw new Error('request failed');
-
-		const page = await response.json();
+		const page = await api.get(`/v1/deals?${query}`);
 		const deals = page.deals ?? [];
 
 		addRows(deals);
 		offset += deals.length;
 
 		loadMore.hidden = deals.length < PAGE_SIZE;
-		status.textContent = tableBody.rows.length ? '' : 'Сделки не найдены';
-	} catch {
-		status.textContent = 'Не удалось загрузить сделки';
+		status(rows.rows.length ? '' : 'Сделки не найдены');
+	} catch (failure) {
+		status(failure.message);
 		loadMore.hidden = offset === 0;
 	} finally {
 		loading = false;

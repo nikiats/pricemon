@@ -16,6 +16,7 @@ var (
 	ErrEmailTaken         = apperr.New(apperr.Conflict, "email_taken", "email already taken")
 	ErrInvalidCredentials = apperr.New(apperr.Unauthorized, "invalid_credentials", "invalid email or password")
 	ErrInvalidToken       = apperr.New(apperr.Unauthorized, "unauthorized", "invalid or revoked token")
+	ErrUnknownUser        = apperr.New(apperr.Unauthorized, "unauthorized", "user no longer exists")
 )
 
 type userRepository interface {
@@ -85,14 +86,14 @@ func (s *Service) Authenticate(ctx context.Context, email string, password strin
 	return session, nil
 }
 
-func (s *Service) HasAdminPrivilege(ctx context.Context, userID string) (bool, error) {
+func (s *Service) User(ctx context.Context, userID string) (model.User, error) {
 	user, err := s.users.GetByID(ctx, userID)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
-		return false, nil
+		return model.User{}, ErrUnknownUser
 	case err != nil:
-		return false, fmt.Errorf("get user by id: %w", err)
+		return model.User{}, fmt.Errorf("get user by id: %w", err)
 	}
 
-	return user.HasAdminPrivilege, nil
+	return user, nil
 }

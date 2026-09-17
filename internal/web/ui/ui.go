@@ -1,4 +1,4 @@
-package handler
+package ui
 
 import (
 	"embed"
@@ -9,15 +9,15 @@ import (
 )
 
 //go:embed static
-var staticFiles embed.FS
+var files embed.FS
 
-func pageHandler(name string) http.HandlerFunc {
+func Page(name string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, staticFiles, path.Join("static", name))
+		http.ServeFileFS(w, r, files, path.Join("static/pages", name))
 	}
 }
 
-func assetHandler(prefix, directory string) http.HandlerFunc {
+func Assets(prefix, directory string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, prefix)
 		if !fs.ValidPath(name) {
@@ -25,6 +25,6 @@ func assetHandler(prefix, directory string) http.HandlerFunc {
 			return
 		}
 
-		http.ServeFileFS(w, r, staticFiles, path.Join("static", directory, name))
+		http.ServeFileFS(w, r, files, path.Join("static", directory, name))
 	}
 }
