@@ -11,6 +11,7 @@ services:
       - .env
     environment:
       - PORT=8080
+      - HTTP_HOST=
       - PRICEMON_URL=http://pricemon:8080
       - DEALMANAGER_URL=http://dealmanager:8080
       - DATABASE_URL=postgres://postgres:postgres@web_db:5432/web_db?sslmode=disable
@@ -41,8 +42,9 @@ services:
       - .env
     environment:
       - PORT=8080
+      - HTTP_HOST=
       - DATABASE_URL=postgres://postgres:postgres@pricemon_db:5432/pricemon_db?sslmode=disable
-      - SERVICE_TOKEN=example-97a9e81c9d4b0eb7891c803f8be30d52d1348b91440ebfcba37f5fb8a056b7e4
+      - SERVICE_TOKEN=${PRICEMON_SERVICE_TOKEN}
       - KAFKA_BROKERS=kafka:19092
     depends_on:
       pricemon_db:
@@ -69,8 +71,9 @@ services:
       - .env
     environment:
       - PORT=8080
+      - HTTP_HOST=
       - DATABASE_URL=postgres://postgres:postgres@dealmanager_db:5432/dealmanager_db?sslmode=disable
-      - SERVICE_TOKEN=example-5c1e9b7a3d2f48e6a0b4c8d2f6e1a3b5c7d9e0f2a4b6c8d0e1f3a5b7c9d2e4f6
+      - SERVICE_TOKEN=${DEALMANAGER_SERVICE_TOKEN}
       - KAFKA_BROKERS=kafka:19092
     depends_on:
       dealmanager_db:
