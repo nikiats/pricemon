@@ -74,3 +74,36 @@ func OptionalQueryID(r *http.Request, name string) (int64, bool) {
 
 	return value, true
 }
+
+type Page struct {
+	Limit  int32
+	Offset int32
+}
+
+func RequestedPage(r *http.Request, defaultLimit, maxLimit int32) (Page, bool) {
+	limit, ok := queryInt32(r, "limit", defaultLimit)
+	if !ok || limit > maxLimit {
+		return Page{}, false
+	}
+
+	offset, ok := queryInt32(r, "offset", 0)
+	if !ok {
+		return Page{}, false
+	}
+
+	return Page{Limit: limit, Offset: offset}, true
+}
+
+func queryInt32(r *http.Request, name string, fallback int32) (int32, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return fallback, true
+	}
+
+	value, err := strconv.ParseInt(raw, 10, 32)
+	if err != nil || value < 0 {
+		return 0, false
+	}
+
+	return int32(value), true
+}

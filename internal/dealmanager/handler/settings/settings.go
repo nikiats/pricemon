@@ -1,12 +1,28 @@
-package handler
+package settings
 
 import (
+	"context"
 	"net/http"
-	"pricemon/internal/httpx"
 	"time"
 
 	"pricemon/internal/dealmanager/model"
+	"pricemon/internal/httpx"
 )
+
+const maxBodyBytes = 1 << 20
+
+type Service interface {
+	GetSettings(ctx context.Context) (model.Settings, error)
+	UpdateSettings(ctx context.Context, settings model.Settings) (model.Settings, error)
+}
+
+type Handler struct {
+	service Service
+}
+
+func New(service Service) *Handler {
+	return &Handler{service: service}
+}
 
 type settings struct {
 	MinimumProfit           int64 `json:"minimumProfit"`
@@ -16,7 +32,7 @@ type settings struct {
 	TaskLeaseSecs           int32 `json:"taskLeaseSecs"`
 }
 
-func (h *Handler) GetSettings(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	found, err := h.service.GetSettings(r.Context())
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
@@ -26,7 +42,7 @@ func (h *Handler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, toSettings(found))
 }
 
-func (h *Handler) PutSettings(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 	var body settings
 	if !httpx.DecodeJSON(w, r, maxBodyBytes, &body) {
 		return

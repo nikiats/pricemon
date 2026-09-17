@@ -1,24 +1,40 @@
 package handler
 
 import (
-	"context"
-
-	"pricemon/internal/dealmanager/model"
+	"pricemon/internal/dealmanager/handler/auth"
+	"pricemon/internal/dealmanager/handler/executor"
+	"pricemon/internal/dealmanager/handler/lease"
+	"pricemon/internal/dealmanager/handler/settings"
+	"pricemon/internal/dealmanager/handler/task"
+	"pricemon/internal/dealmanager/handler/trade"
 	"pricemon/internal/httpx"
 )
 
-const maxBodyBytes = 1 << 20
-
 type dealmanagerService interface {
-	GetSettings(ctx context.Context) (model.Settings, error)
-	UpdateSettings(ctx context.Context, settings model.Settings) (model.Settings, error)
+	auth.Service
+	executor.Service
+	lease.Service
+	settings.Service
+	task.Service
+	trade.Service
 }
 
 type Handler struct {
-	service dealmanagerService
-	tokens  httpx.ServiceTokens
+	auth     *auth.Middleware
+	settings *settings.Handler
+	executor *executor.Handler
+	task     *task.Handler
+	lease    *lease.Handler
+	trade    *trade.Handler
 }
 
 func New(service dealmanagerService, tokens httpx.ServiceTokens) *Handler {
-	return &Handler{service: service, tokens: tokens}
+	return &Handler{
+		auth:     auth.New(service, tokens),
+		settings: settings.New(service),
+		executor: executor.New(service),
+		task:     task.New(service),
+		lease:    lease.New(service),
+		trade:    trade.New(service),
+	}
 }

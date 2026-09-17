@@ -1,14 +1,380 @@
 openapi: '3.0.3'
 info:
   title: Dealmanager API
-  description: Управление настройками принятия и исполнения сделок
+  description: >-
+    Исполнение сделок. Возможные сделки приходят из pricemon очередью и
+    превращаются в сделку из двух задач — купить, затем продать. Задачи
+    выполняют внешние исполнители, которые арендуют их и отчитываются о
+    результате; отчёт сразу двигает сделку дальше.
   version: '1.0'
 servers:
   - url: https://127.0.0.1/v1
+
+tags:
+  - name: Исполнение задач
+    description: Ручки для внешних исполнителей. Авторизация ключом исполнителя.
+  - name: Сделки
+    description: Наблюдение за жизненным циклом сделок и их сброс.
+  - name: Задачи
+    description: Просмотр задач на покупку и продажу.
+  - name: Исполнители
+    description: Регистрация исполнителей и их ключи доступа.
+  - name: Настройки
+    description: Условия, по которым возможная сделка принимается в работу.
+
 paths:
+  /task-leases:
+    post:
+      summary: Арендовать задачу
+      operationId: claimTask
+      description: >-
+        Забирает одну готовую к исполнению задачу и закрепляет её за
+        исполнителем на срок аренды. Пока аренда действует, задачу не получит
+        никто другой. Если подходящих задач нет, ответ пустой.
+      tags: ['Исполнение задач']
+      security:
+        - ExecutorAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                platform:
+                  type: string
+                  description: Брать только задачи этой площадки. Пусто — любой.
+      responses:
+        '201':
+          description: Задача арендована
+          headers:
+            Location:
+              description: Адрес созданной аренды
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lease'
+        '204':
+          description: Готовых задач нет
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /task-leases/{leaseToken}:
+    patch:
+      summary: Продлить аренду
+      operationId: extendLease
+      description: >-
+        Продлевает аренду ещё на один полный срок. Если аренда уже истекла,
+        задача считается проваленной и продлить её нельзя.
+      tags: ['Исполнение задач']
+      security:
+        - ExecutorAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LeaseToken'
+      responses:
+        '200':
+          description: Аренда продлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Lease'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /task-leases/{leaseToken}/result:
+    put:
+      summary: Сообщить результат задачи
+      operationId: reportTaskResult
+      description: >-
+        Завершает задачу успехом или ошибкой. Успешная покупка тут же создаёт
+        задачу на продажу, успешная продажа завершает сделку, любая ошибка
+        проваливает сделку целиком.
+      tags: ['Исполнение задач']
+      security:
+        - ExecutorAuth: []
+      parameters:
+        - $ref: '#/components/parameters/LeaseToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskResult'
+      responses:
+        '204':
+          description: Результат принят
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /trades:
+    get:
+      summary: Получить список сделок
+      operationId: listTrades
+      description: Сделки от новых к старым.
+      tags: ['Сделки']
+      security:
+        - ServiceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Страница списка сделок
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trades]
+                properties:
+                  trades:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /trades/active:
+    delete:
+      summary: Сбросить незавершённые сделки
+      operationId: resetActiveTrades
+      description: >-
+        Проваливает все сделки в работе и их незавершённые задачи. Нужно, когда
+        исполнители потеряны и сделки некому довести до конца.
+      tags: ['Сделки']
+      security:
+        - ServiceAuth: []
+      responses:
+        '204':
+          description: Сделки сброшены
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /trades/{tradeId}:
+    get:
+      summary: Получить сделку
+      operationId: getTrade
+      description: Сделка вместе с её задачами.
+      tags: ['Сделки']
+      security:
+        - ServiceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TradeId'
+      responses:
+        '200':
+          description: Сделка и её задачи
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [trade, tasks]
+                properties:
+                  trade:
+                    $ref: '#/components/schemas/Trade'
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /tasks:
+    get:
+      summary: Получить список задач
+      operationId: listTasks
+      description: Задачи от новых к старым.
+      tags: ['Задачи']
+      security:
+        - ServiceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Страница списка задач
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tasks]
+                properties:
+                  tasks:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /tasks/{taskId}:
+    get:
+      summary: Получить задачу
+      operationId: getTask
+      tags: ['Задачи']
+      security:
+        - ServiceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200':
+          description: Задача
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /executors:
+    get:
+      summary: Получить список исполнителей
+      operationId: listExecutors
+      tags: ['Исполнители']
+      security:
+        - ServiceAuth: []
+      responses:
+        '200':
+          description: Исполнители в порядке регистрации
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [executors]
+                properties:
+                  executors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Executor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      summary: Зарегистрировать исполнителя
+      operationId: createExecutor
+      description: Ключ доступа возвращается один раз и больше не показывается.
+      tags: ['Исполнители']
+      security:
+        - ServiceAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExecutorName'
+      responses:
+        '201':
+          description: Исполнитель зарегистрирован
+          headers:
+            Location:
+              description: Адрес созданного исполнителя
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExecutorWithKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /executors/{executorId}:
+    delete:
+      summary: Удалить исполнителя
+      operationId: deleteExecutor
+      tags: ['Исполнители']
+      security:
+        - ServiceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutorId'
+      responses:
+        '204':
+          description: Исполнитель удалён
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+  /executors/{executorId}/api-key:
+    post:
+      summary: Перевыпустить ключ исполнителя
+      operationId: rotateExecutorAPIKey
+      description: Прежний ключ перестаёт действовать сразу.
+      tags: ['Исполнители']
+      security:
+        - ServiceAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ExecutorId'
+      responses:
+        '201':
+          description: Ключ перевыпущен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+
   /settings:
     get:
-      summary: Получить настройки сделок
+      summary: Получить настройки
       operationId: getSettings
       tags: ['Настройки']
       security:
@@ -27,7 +393,7 @@ paths:
         '500':
           $ref: '#/components/responses/Internal'
     put:
-      summary: Заменить настройки сделок
+      summary: Заменить настройки
       operationId: putSettings
       tags: ['Настройки']
       security:
@@ -40,7 +406,7 @@ paths:
               $ref: '#/components/schemas/Settings'
       responses:
         '200':
-          description: Настройки сохранены
+          description: Настройки заменены
           content:
             application/json:
               schema:
@@ -55,6 +421,63 @@ paths:
           $ref: '#/components/responses/Internal'
 
 components:
+  parameters:
+    LeaseToken:
+      name: leaseToken
+      in: path
+      required: true
+      description: Токен аренды, выданный при захвате задачи
+      schema:
+        type: string
+        format: uuid
+    TradeId:
+      name: tradeId
+      in: path
+      required: true
+      description: ID сделки
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    TaskId:
+      name: taskId
+      in: path
+      required: true
+      description: ID задачи
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    ExecutorId:
+      name: executorId
+      in: path
+      required: true
+      description: ID исполнителя
+      schema:
+        type: string
+        format: uuid
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Сколько записей вернуть
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 500
+        default: 100
+    Offset:
+      name: offset
+      in: query
+      required: false
+      description: Сколько записей пропустить от начала
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        default: 0
+
   responses:
     Unauthorized:
       description: Некорректные данные для авторизации или их отсутствие
@@ -63,7 +486,19 @@ components:
           schema:
             $ref: '#/components/schemas/Error'
     Forbidden:
-      description: Неверный сервисный токен
+      description: Токену недоступна эта операция
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Имя уже занято
       content:
         application/json:
           schema:
@@ -82,43 +517,206 @@ components:
             $ref: '#/components/schemas/Error'
 
   schemas:
-    Settings:
-      type: object
-      required: [minimumProfit, maximumBuyPrice, maximumDealAgeSecs, maximumConcurrentDeals]
-      properties:
-        minimumProfit:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Минимальная прибыль сделки, при которой она берётся в работу
-        maximumBuyPrice:
-          type: integer
-          format: int64
-          minimum: 1
-          description: Максимальная цена покупки предмета в сделке
-        maximumDealAgeSecs:
-          type: integer
-          format: int32
-          minimum: 1
-          description: Максимальный возраст сделки от её actualAt в секундах
-        maximumConcurrentDeals:
-          type: integer
-          format: int32
-          minimum: 1
-          description: Максимальное количество одновременно исполняемых сделок
     Error:
       type: object
       required: [code, message]
       properties:
         code:
           type: string
-          description: Машиночитаемый код ошибки
         message:
           type: string
-          description: Описание ошибки
+
+    TradeStatus:
+      type: string
+      description: >-
+        buying — ждём покупку, selling — куплено и ждём продажу,
+        completed — продано, failed — сделка провалена.
+      enum: [buying, selling, completed, failed]
+
+    TaskAction:
+      type: string
+      enum: [buy, sell]
+
+    TaskStatus:
+      type: string
+      description: >-
+        pending — ждёт исполнителя, leased — арендована,
+        completed — выполнена, failed — провалена.
+      enum: [pending, leased, completed, failed]
+
+    Trade:
+      type: object
+      required: [id, itemName, buyPlatform, sellPlatform, buyPrice, sellPrice, profit, status, actualAt, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        itemName:
+          type: string
+        buyPlatform:
+          type: string
+          description: Площадка, где покупаем
+        sellPlatform:
+          type: string
+          description: Площадка, где продаём
+        buyPrice:
+          type: integer
+          format: int64
+        sellPrice:
+          type: integer
+          format: int64
+        profit:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/TradeStatus'
+        error:
+          type: string
+        actualAt:
+          type: string
+          format: date-time
+          description: Момент, на который цены были актуальны
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+
+    Task:
+      type: object
+      required: [id, tradeId, action, itemName, platformName, price, status, createdAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        tradeId:
+          type: integer
+          format: int64
+        action:
+          $ref: '#/components/schemas/TaskAction'
+        itemName:
+          type: string
+        platformName:
+          type: string
+        price:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        error:
+          type: string
+        executorId:
+          type: string
+          format: uuid
+        leaseUntil:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+
+    Lease:
+      type: object
+      required: [token, until, task]
+      properties:
+        token:
+          type: string
+          format: uuid
+        until:
+          type: string
+          format: date-time
+        task:
+          $ref: '#/components/schemas/Task'
+
+    TaskResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [completed, failed]
+        error:
+          type: string
+          description: Обязателен при failed и запрещён при completed
+
+    ExecutorName:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+
+    Executor:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    ExecutorWithKey:
+      allOf:
+        - $ref: '#/components/schemas/Executor'
+        - type: object
+          required: [apiKey]
+          properties:
+            apiKey:
+              type: string
+
+    APIKey:
+      type: object
+      required: [apiKey]
+      properties:
+        apiKey:
+          type: string
+
+    Settings:
+      type: object
+      required: [minimumProfit, maximumBuyPrice, maximumDealAgeSecs, maximumConcurrentTrades, taskLeaseSecs]
+      properties:
+        minimumProfit:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Сделки с меньшей выгодой не берём в работу
+        maximumBuyPrice:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Потолок цены покупки
+        maximumDealAgeSecs:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Насколько старую цену ещё считаем актуальной
+        maximumConcurrentTrades:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Сколько сделок ведём одновременно
+        taskLeaseSecs:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Срок аренды задачи исполнителем
 
   securitySchemes:
+    ExecutorAuth:
+      type: http
+      scheme: bearer
+      description: Ключ доступа исполнителя
     ServiceAuth:
       type: http
       scheme: bearer
-      description: Сервисный токен, которым представляется web
+      description: Служебный токен, которым представляется web
