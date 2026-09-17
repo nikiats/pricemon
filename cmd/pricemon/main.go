@@ -52,7 +52,7 @@ func run() error {
 	handler.New(service.New(repo), query.NewReader(pool), httpx.NewServiceTokens(cfg.Service.Tokens)).Register(mux)
 
 	return app.Run(ctx, app.Service{
-		Port:    cfg.Server.Port,
+		Server:  cfg.Server,
 		Handler: mux,
 		Ready:   pool.Ping,
 		Workers: []app.Worker{relay.Run},

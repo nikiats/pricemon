@@ -53,7 +53,7 @@ func run() error {
 	h.Register(mux)
 
 	return app.Run(ctx, app.Service{
-		Port:    cfg.Server.Port,
+		Server:  cfg.Server,
 		Handler: mux,
 		Ready:   pool.Ping,
 	})

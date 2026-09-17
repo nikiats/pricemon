@@ -10,6 +10,10 @@ DB_URL_dealmanager := $(DEALMANAGER_DATABASE_URL)
 TOKEN_pricemon    := $(PRICEMON_SERVICE_TOKEN)
 TOKEN_dealmanager := $(DEALMANAGER_SERVICE_TOKEN)
 
+PORT_web         := $(WEB_PORT)
+PORT_pricemon    := $(PRICEMON_PORT)
+PORT_dealmanager := $(DEALMANAGER_PORT)
+
 CHECK_URL = $(if $(strip $(DB_URL_$*)),,$(error нет URL базы для сервиса '$*': задайте соответствующий <SERVICE>_DATABASE_URL в .env))
 CHECK_NAME = $(if $(strip $(NAME)),,$(error укажите имя: make migrate-create-$* NAME=add_sessions))
 
@@ -64,7 +68,7 @@ FORCE:
 
 run-%:
 	$(CHECK_URL)
-	DATABASE_URL="$(DB_URL_$*)" SERVICE_TOKEN="$(TOKEN_$*)" go run ./cmd/$*
+	DATABASE_URL="$(DB_URL_$*)" SERVICE_TOKEN="$(TOKEN_$*)" PORT="$(PORT_$*)" go run ./cmd/$*
 
 build:
 	go build -o bin/ ./cmd/...

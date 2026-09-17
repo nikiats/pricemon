@@ -12,17 +12,19 @@ const (
 )
 
 type Settings struct {
-	MinimumProfit          int64
-	MaximumBuyPrice        int64
-	MaximumDealAge         time.Duration
-	MaximumConcurrentDeals int
+	MinimumProfit           int64
+	MaximumBuyPrice         int64
+	MaximumDealAge          time.Duration
+	MaximumConcurrentTrades int
+	TaskLease               time.Duration
 }
 
 func (s Settings) Valid() bool {
 	return s.MinimumProfit >= 0 &&
 		s.MaximumBuyPrice > 0 &&
 		s.MaximumDealAge >= time.Second &&
-		s.MaximumConcurrentDeals > 0
+		s.MaximumConcurrentTrades > 0 &&
+		s.TaskLease >= time.Second
 }
 
 func (s Settings) Evaluate(deal Deal, now time.Time) Rejection {

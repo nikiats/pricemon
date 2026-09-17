@@ -8,7 +8,12 @@ import (
 )
 
 type Server struct {
+	Host string `env:"HTTP_HOST"`
 	Port string `env:"PORT" envDefault:"8080"`
+}
+
+func (s Server) Addr() string {
+	return s.Host + ":" + s.Port
 }
 
 type Log struct {

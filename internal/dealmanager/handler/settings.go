@@ -9,10 +9,11 @@ import (
 )
 
 type settings struct {
-	MinimumProfit          int64 `json:"minimumProfit"`
-	MaximumBuyPrice        int64 `json:"maximumBuyPrice"`
-	MaximumDealAgeSecs     int32 `json:"maximumDealAgeSecs"`
-	MaximumConcurrentDeals int32 `json:"maximumConcurrentDeals"`
+	MinimumProfit           int64 `json:"minimumProfit"`
+	MaximumBuyPrice         int64 `json:"maximumBuyPrice"`
+	MaximumDealAgeSecs      int32 `json:"maximumDealAgeSecs"`
+	MaximumConcurrentTrades int32 `json:"maximumConcurrentTrades"`
+	TaskLeaseSecs           int32 `json:"taskLeaseSecs"`
 }
 
 func (h *Handler) GetSettings(w http.ResponseWriter, r *http.Request) {
@@ -32,10 +33,11 @@ func (h *Handler) PutSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	updated, err := h.service.UpdateSettings(r.Context(), model.Settings{
-		MinimumProfit:          body.MinimumProfit,
-		MaximumBuyPrice:        body.MaximumBuyPrice,
-		MaximumDealAge:         time.Duration(body.MaximumDealAgeSecs) * time.Second,
-		MaximumConcurrentDeals: int(body.MaximumConcurrentDeals),
+		MinimumProfit:           body.MinimumProfit,
+		MaximumBuyPrice:         body.MaximumBuyPrice,
+		MaximumDealAge:          time.Duration(body.MaximumDealAgeSecs) * time.Second,
+		MaximumConcurrentTrades: int(body.MaximumConcurrentTrades),
+		TaskLease:               time.Duration(body.TaskLeaseSecs) * time.Second,
 	})
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
@@ -47,9 +49,10 @@ func (h *Handler) PutSettings(w http.ResponseWriter, r *http.Request) {
 
 func toSettings(source model.Settings) settings {
 	return settings{
-		MinimumProfit:          source.MinimumProfit,
-		MaximumBuyPrice:        source.MaximumBuyPrice,
-		MaximumDealAgeSecs:     int32(source.MaximumDealAge / time.Second),
-		MaximumConcurrentDeals: int32(source.MaximumConcurrentDeals),
+		MinimumProfit:           source.MinimumProfit,
+		MaximumBuyPrice:         source.MaximumBuyPrice,
+		MaximumDealAgeSecs:      int32(source.MaximumDealAge / time.Second),
+		MaximumConcurrentTrades: int32(source.MaximumConcurrentTrades),
+		TaskLeaseSecs:           int32(source.TaskLease / time.Second),
 	}
 }

@@ -10,7 +10,7 @@ import (
 )
 
 func (r *Repository) GetSettings(ctx context.Context) (model.Settings, error) {
-	row, err := r.queries.GetSettings(ctx)
+	row, err := r.q(ctx).GetSettings(ctx)
 	if err != nil {
 		return model.Settings{}, fmt.Errorf("get settings: %w", err)
 	}
@@ -19,11 +19,12 @@ func (r *Repository) GetSettings(ctx context.Context) (model.Settings, error) {
 }
 
 func (r *Repository) UpdateSettings(ctx context.Context, settings model.Settings) (model.Settings, error) {
-	row, err := r.queries.UpdateSettings(ctx, db.UpdateSettingsParams{
-		MinimumProfit:          settings.MinimumProfit,
-		MaximumBuyPrice:        settings.MaximumBuyPrice,
-		MaximumDealAgeSecs:     int32(settings.MaximumDealAge / time.Second),
-		MaximumConcurrentDeals: int32(settings.MaximumConcurrentDeals),
+	row, err := r.q(ctx).UpdateSettings(ctx, db.UpdateSettingsParams{
+		MinimumProfit:           settings.MinimumProfit,
+		MaximumBuyPrice:         settings.MaximumBuyPrice,
+		MaximumDealAgeSecs:      seconds(settings.MaximumDealAge),
+		MaximumConcurrentTrades: int32(settings.MaximumConcurrentTrades),
+		TaskLeaseSecs:           seconds(settings.TaskLease),
 	})
 	if err != nil {
 		return model.Settings{}, fmt.Errorf("update settings: %w", err)
@@ -34,9 +35,14 @@ func (r *Repository) UpdateSettings(ctx context.Context, settings model.Settings
 
 func toSettings(row db.Setting) model.Settings {
 	return model.Settings{
-		MinimumProfit:          row.MinimumProfit,
-		MaximumBuyPrice:        row.MaximumBuyPrice,
-		MaximumDealAge:         time.Duration(row.MaximumDealAgeSecs) * time.Second,
-		MaximumConcurrentDeals: int(row.MaximumConcurrentDeals),
+		MinimumProfit:           row.MinimumProfit,
+		MaximumBuyPrice:         row.MaximumBuyPrice,
+		MaximumDealAge:          time.Duration(row.MaximumDealAgeSecs) * time.Second,
+		MaximumConcurrentTrades: int(row.MaximumConcurrentTrades),
+		TaskLease:               time.Duration(row.TaskLeaseSecs) * time.Second,
 	}
+}
+
+func seconds(value time.Duration) int32 {
+	return int32(value / time.Second)
 }

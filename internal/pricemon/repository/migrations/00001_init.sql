@@ -46,7 +46,15 @@ CREATE TABLE best_deals (
 
 CREATE INDEX ON best_deals (profit DESC);
 
+CREATE TABLE outbox (
+    id         bigserial PRIMARY KEY,
+    key        text NOT NULL,
+    payload    jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- +goose Down
+DROP TABLE outbox;
 DROP TABLE best_deals;
 DROP TABLE offers;
 DROP TYPE offer_side;

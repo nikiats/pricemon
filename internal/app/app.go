@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/sync/errgroup"
+
+	"pricemon/internal/config"
 )
 
 const (
@@ -25,7 +27,7 @@ const (
 type Worker func(ctx context.Context) error
 
 type Service struct {
-	Port    string
+	Server  config.Server
 	Handler http.Handler
 	Ready   func(ctx context.Context) error
 	Workers []Worker
@@ -36,7 +38,7 @@ func Run(ctx context.Context, service Service) error {
 	defer stop()
 
 	server := &http.Server{
-		Addr:              ":" + service.Port,
+		Addr:              service.Server.Addr(),
 		Handler:           rootHandler(service.Handler, service.Ready),
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,

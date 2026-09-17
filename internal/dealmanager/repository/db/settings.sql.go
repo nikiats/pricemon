@@ -10,7 +10,7 @@ import (
 )
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, minimum_profit, maximum_buy_price, maximum_deal_age_secs, maximum_concurrent_deals, updated_at FROM settings
+SELECT id, minimum_profit, maximum_buy_price, maximum_deal_age_secs, maximum_concurrent_trades, task_lease_secs, updated_at FROM settings
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -21,7 +21,8 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.MinimumProfit,
 		&i.MaximumBuyPrice,
 		&i.MaximumDealAgeSecs,
-		&i.MaximumConcurrentDeals,
+		&i.MaximumConcurrentTrades,
+		&i.TaskLeaseSecs,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -29,19 +30,21 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 
 const updateSettings = `-- name: UpdateSettings :one
 UPDATE settings
-SET minimum_profit           = $1,
-    maximum_buy_price        = $2,
-    maximum_deal_age_secs    = $3,
-    maximum_concurrent_deals = $4,
-    updated_at               = now()
-RETURNING id, minimum_profit, maximum_buy_price, maximum_deal_age_secs, maximum_concurrent_deals, updated_at
+SET minimum_profit            = $1,
+    maximum_buy_price         = $2,
+    maximum_deal_age_secs     = $3,
+    maximum_concurrent_trades = $4,
+    task_lease_secs           = $5,
+    updated_at                = now()
+RETURNING id, minimum_profit, maximum_buy_price, maximum_deal_age_secs, maximum_concurrent_trades, task_lease_secs, updated_at
 `
 
 type UpdateSettingsParams struct {
-	MinimumProfit          int64
-	MaximumBuyPrice        int64
-	MaximumDealAgeSecs     int32
-	MaximumConcurrentDeals int32
+	MinimumProfit           int64
+	MaximumBuyPrice         int64
+	MaximumDealAgeSecs      int32
+	MaximumConcurrentTrades int32
+	TaskLeaseSecs           int32
 }
 
 func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) (Setting, error) {
@@ -49,7 +52,8 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.MinimumProfit,
 		arg.MaximumBuyPrice,
 		arg.MaximumDealAgeSecs,
-		arg.MaximumConcurrentDeals,
+		arg.MaximumConcurrentTrades,
+		arg.TaskLeaseSecs,
 	)
 	var i Setting
 	err := row.Scan(
@@ -57,7 +61,8 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		&i.MinimumProfit,
 		&i.MaximumBuyPrice,
 		&i.MaximumDealAgeSecs,
-		&i.MaximumConcurrentDeals,
+		&i.MaximumConcurrentTrades,
+		&i.TaskLeaseSecs,
 		&i.UpdatedAt,
 	)
 	return i, err
