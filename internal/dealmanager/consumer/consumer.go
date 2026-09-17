@@ -3,8 +3,10 @@ package consumer
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/segmentio/kafka-go"
@@ -16,6 +18,8 @@ import (
 
 const capacityRecheckInterval = time.Second
 
+var errClosed = errors.New("consumer is closed")
+
 type dealService interface {
 	FailExpiredTasks(ctx context.Context) error
 	HasTradeCapacity(ctx context.Context) (bool, error)
@@ -24,24 +28,37 @@ type dealService interface {
 }
 
 type Consumer struct {
-	reader  *kafka.Reader
+	config  kafka.ReaderConfig
 	service dealService
+
+	mu     sync.Mutex
+	reader *kafka.Reader
+	closed bool
 }
 
 func New(brokers []string, topic, groupID string, service dealService) *Consumer {
 	return &Consumer{
-		reader: kafka.NewReader(kafka.ReaderConfig{
+		config: kafka.ReaderConfig{
 			Brokers:     brokers,
 			Topic:       topic,
 			GroupID:     groupID,
 			Logger:      kafkax.Logger(),
 			ErrorLogger: kafkax.ErrorLogger(),
-		}),
+		},
 		service: service,
 	}
 }
 
 func (c *Consumer) Run(ctx context.Context) error {
+	if err := kafkax.AwaitCoordinator(ctx, c.config.Brokers, c.config.GroupID); err != nil {
+		return err
+	}
+
+	reader, err := c.openReader()
+	if err != nil {
+		return err
+	}
+
 	var pending *kafka.Message
 
 	for {
@@ -50,7 +67,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 		}
 
 		if pending == nil {
-			message, err := c.reader.FetchMessage(ctx)
+			message, err := reader.FetchMessage(ctx)
 			if err != nil {
 				return fmt.Errorf("fetch message: %w", err)
 			}
@@ -65,7 +82,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 			continue
 		}
 
-		if err := c.reader.CommitMessages(ctx, *pending); err != nil {
+		if err := reader.CommitMessages(ctx, *pending); err != nil {
 			return fmt.Errorf("commit message: %w", err)
 		}
 		pending = nil
@@ -130,7 +147,27 @@ func (c *Consumer) handle(ctx context.Context, message kafka.Message) (bool, err
 	return false, nil
 }
 
+func (c *Consumer) openReader() (*kafka.Reader, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.closed {
+		return nil, errClosed
+	}
+
+	c.reader = kafka.NewReader(c.config)
+	return c.reader, nil
+}
+
 func (c *Consumer) Close() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	c.closed = true
+	if c.reader == nil {
+		return nil
+	}
+
 	return c.reader.Close()
 }
 
