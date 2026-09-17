@@ -10,11 +10,13 @@ import (
 	"pricemon/internal/httpx"
 )
 
-type dealmanagerService interface {
+type executorService interface {
 	auth.Service
 	executor.Service
+}
+
+type tradingService interface {
 	lease.Service
-	settings.Service
 	task.Service
 	trade.Service
 }
@@ -28,13 +30,18 @@ type Handler struct {
 	trade    *trade.Handler
 }
 
-func New(service dealmanagerService, tokens httpx.ServiceTokens) *Handler {
+func New(
+	settingsService settings.Service,
+	executors executorService,
+	trading tradingService,
+	tokens httpx.ServiceTokens,
+) *Handler {
 	return &Handler{
-		auth:     auth.New(service, tokens),
-		settings: settings.New(service),
-		executor: executor.New(service),
-		task:     task.New(service),
-		lease:    lease.New(service),
-		trade:    trade.New(service),
+		auth:     auth.New(executors, tokens),
+		settings: settings.New(settingsService),
+		executor: executor.New(executors),
+		task:     task.New(trading),
+		lease:    lease.New(trading),
+		trade:    trade.New(trading),
 	}
 }

@@ -11,7 +11,7 @@ import (
 type executorIDKey struct{}
 
 type Service interface {
-	ResolveExecutor(ctx context.Context, apiKey string) (model.Executor, error)
+	Resolve(ctx context.Context, apiKey string) (model.Executor, error)
 }
 
 type Middleware struct {
@@ -31,7 +31,7 @@ func (m *Middleware) Executor(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		executor, err := m.service.ResolveExecutor(r.Context(), token)
+		executor, err := m.service.Resolve(r.Context(), token)
 		if err != nil {
 			httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 			return

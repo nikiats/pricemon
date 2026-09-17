@@ -12,7 +12,9 @@ import (
 	"pricemon/internal/dealmanager/handler"
 	"pricemon/internal/dealmanager/repository"
 	"pricemon/internal/dealmanager/repository/migrations"
-	"pricemon/internal/dealmanager/service"
+	"pricemon/internal/dealmanager/service/executor"
+	"pricemon/internal/dealmanager/service/settings"
+	"pricemon/internal/dealmanager/service/trading"
 	"pricemon/internal/httpx"
 )
 
@@ -39,13 +41,19 @@ func run() error {
 	}
 	defer pool.Close()
 
-	svc := service.New(repository.New(pool))
+	repo := repository.New(pool)
+	trades := trading.New(repo)
 
-	deals := consumer.New(cfg.Kafka.Brokers, cfg.Kafka.DealsTopic, cfg.Consumer.GroupID, svc)
+	deals := consumer.New(cfg.Kafka.Brokers, cfg.Kafka.DealsTopic, cfg.Consumer.GroupID, trades)
 	defer func() { _ = deals.Close() }()
 
 	mux := http.NewServeMux()
-	handler.New(svc, httpx.NewServiceTokens(cfg.Service.Tokens)).Register(mux)
+	handler.New(
+		settings.New(repo),
+		executor.New(repo),
+		trades,
+		httpx.NewServiceTokens(cfg.Service.Tokens),
+	).Register(mux)
 
 	return app.Run(ctx, app.Service{
 		Server:  cfg.Server,

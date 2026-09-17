@@ -1,4 +1,4 @@
-package service
+package trading
 
 import (
 	"context"
@@ -10,7 +10,7 @@ import (
 	"pricemon/internal/dealmanager/repository"
 )
 
-func (s *Service) HasTradeCapacity(ctx context.Context) (bool, error) {
+func (s *Service) HasCapacity(ctx context.Context) (bool, error) {
 	settings, err := s.repo.GetSettings(ctx)
 	if err != nil {
 		return false, fmt.Errorf("get settings: %w", err)

@@ -12,10 +12,10 @@ import (
 const maxBodyBytes = 1 << 20
 
 type Service interface {
-	ListExecutors(ctx context.Context) ([]model.Executor, error)
-	CreateExecutor(ctx context.Context, name model.Name) (model.ExecutorWithKey, error)
-	DeleteExecutor(ctx context.Context, id string) error
-	RotateExecutorAPIKey(ctx context.Context, id string) (string, error)
+	List(ctx context.Context) ([]model.Executor, error)
+	Create(ctx context.Context, name model.Name) (model.ExecutorWithKey, error)
+	Delete(ctx context.Context, id string) error
+	RotateAPIKey(ctx context.Context, id string) (string, error)
 }
 
 type Handler struct {
@@ -42,7 +42,7 @@ type apiKey struct {
 }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	found, err := h.service.ListExecutors(r.Context())
+	found, err := h.service.List(r.Context())
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
@@ -70,7 +70,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := h.service.CreateExecutor(r.Context(), name)
+	created, err := h.service.Create(r.Context(), name)
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
@@ -84,7 +84,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
-	if err := h.service.DeleteExecutor(r.Context(), r.PathValue("executorId")); err != nil {
+	if err := h.service.Delete(r.Context(), r.PathValue("executorId")); err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
 	}
@@ -93,7 +93,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) RotateAPIKey(w http.ResponseWriter, r *http.Request) {
-	key, err := h.service.RotateExecutorAPIKey(r.Context(), r.PathValue("executorId"))
+	key, err := h.service.RotateAPIKey(r.Context(), r.PathValue("executorId"))
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return

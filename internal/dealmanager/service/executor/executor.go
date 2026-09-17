@@ -1,4 +1,4 @@
-package service
+package executor
 
 import (
 	"context"
@@ -8,12 +8,34 @@ import (
 	"errors"
 	"fmt"
 
+	"pricemon/internal/apperr"
 	"pricemon/internal/dealmanager/model"
 	"pricemon/internal/dealmanager/repository"
 )
 
-func (s *Service) ListExecutors(ctx context.Context) ([]model.Executor, error) {
-	executors, err := s.repo.ListExecutors(ctx)
+var (
+	ErrNotFound  = apperr.New(apperr.NotFound, "not_found", "executor not found")
+	ErrNameTaken = apperr.New(apperr.Conflict, "name_taken", "name already taken")
+)
+
+type repo interface {
+	ListExecutors(ctx context.Context) ([]model.Executor, error)
+	CreateExecutor(ctx context.Context, name model.Name, keyHash []byte) (model.Executor, error)
+	DeleteExecutor(ctx context.Context, id string) error
+	SetExecutorAPIKey(ctx context.Context, id string, keyHash []byte) error
+	GetExecutorByAPIKeyHash(ctx context.Context, keyHash []byte) (model.Executor, error)
+}
+
+type Service struct {
+	executors repo
+}
+
+func New(executors repo) *Service {
+	return &Service{executors: executors}
+}
+
+func (s *Service) List(ctx context.Context) ([]model.Executor, error) {
+	executors, err := s.executors.ListExecutors(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list executors: %w", err)
 	}
@@ -21,13 +43,13 @@ func (s *Service) ListExecutors(ctx context.Context) ([]model.Executor, error) {
 	return executors, nil
 }
 
-func (s *Service) CreateExecutor(ctx context.Context, name model.Name) (model.ExecutorWithKey, error) {
+func (s *Service) Create(ctx context.Context, name model.Name) (model.ExecutorWithKey, error) {
 	apiKey, err := generateAPIKey()
 	if err != nil {
 		return model.ExecutorWithKey{}, err
 	}
 
-	executor, err := s.repo.CreateExecutor(ctx, name, hashAPIKey(apiKey))
+	executor, err := s.executors.CreateExecutor(ctx, name, hashAPIKey(apiKey))
 	switch {
 	case errors.Is(err, repository.ErrDuplicate):
 		return model.ExecutorWithKey{}, ErrNameTaken
@@ -38,8 +60,8 @@ func (s *Service) CreateExecutor(ctx context.Context, name model.Name) (model.Ex
 	return model.ExecutorWithKey{Executor: executor, APIKey: apiKey}, nil
 }
 
-func (s *Service) DeleteExecutor(ctx context.Context, id string) error {
-	err := s.repo.DeleteExecutor(ctx, id)
+func (s *Service) Delete(ctx context.Context, id string) error {
+	err := s.executors.DeleteExecutor(ctx, id)
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
 		return ErrNotFound
@@ -50,13 +72,13 @@ func (s *Service) DeleteExecutor(ctx context.Context, id string) error {
 	return nil
 }
 
-func (s *Service) RotateExecutorAPIKey(ctx context.Context, id string) (string, error) {
+func (s *Service) RotateAPIKey(ctx context.Context, id string) (string, error) {
 	apiKey, err := generateAPIKey()
 	if err != nil {
 		return "", err
 	}
 
-	err = s.repo.SetExecutorAPIKey(ctx, id, hashAPIKey(apiKey))
+	err = s.executors.SetExecutorAPIKey(ctx, id, hashAPIKey(apiKey))
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
 		return "", ErrNotFound
@@ -67,8 +89,8 @@ func (s *Service) RotateExecutorAPIKey(ctx context.Context, id string) (string, 
 	return apiKey, nil
 }
 
-func (s *Service) ResolveExecutor(ctx context.Context, apiKey string) (model.Executor, error) {
-	executor, err := s.repo.GetExecutorByAPIKeyHash(ctx, hashAPIKey(apiKey))
+func (s *Service) Resolve(ctx context.Context, apiKey string) (model.Executor, error) {
+	executor, err := s.executors.GetExecutorByAPIKeyHash(ctx, hashAPIKey(apiKey))
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
 		return model.Executor{}, ErrNotFound

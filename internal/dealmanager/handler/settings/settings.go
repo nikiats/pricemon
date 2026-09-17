@@ -12,8 +12,8 @@ import (
 const maxBodyBytes = 1 << 20
 
 type Service interface {
-	GetSettings(ctx context.Context) (model.Settings, error)
-	UpdateSettings(ctx context.Context, settings model.Settings) (model.Settings, error)
+	Get(ctx context.Context) (model.Settings, error)
+	Update(ctx context.Context, settings model.Settings) (model.Settings, error)
 }
 
 type Handler struct {
@@ -33,7 +33,7 @@ type settings struct {
 }
 
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
-	found, err := h.service.GetSettings(r.Context())
+	found, err := h.service.Get(r.Context())
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
@@ -48,7 +48,7 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.service.UpdateSettings(r.Context(), model.Settings{
+	updated, err := h.service.Update(r.Context(), model.Settings{
 		MinimumProfit:           body.MinimumProfit,
 		MaximumBuyPrice:         body.MaximumBuyPrice,
 		MaximumDealAge:          time.Duration(body.MaximumDealAgeSecs) * time.Second,

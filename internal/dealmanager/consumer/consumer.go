@@ -22,7 +22,7 @@ var errClosed = errors.New("consumer is closed")
 
 type dealService interface {
 	FailExpiredTasks(ctx context.Context) error
-	HasTradeCapacity(ctx context.Context) (bool, error)
+	HasCapacity(ctx context.Context) (bool, error)
 	OpenTrade(ctx context.Context, deal model.Deal) (model.DealResult, error)
 	TradeFinished() <-chan struct{}
 }
@@ -99,7 +99,7 @@ func (c *Consumer) awaitCapacity(ctx context.Context) error {
 			return err
 		}
 
-		free, err := c.service.HasTradeCapacity(ctx)
+		free, err := c.service.HasCapacity(ctx)
 		if err != nil {
 			return err
 		}
