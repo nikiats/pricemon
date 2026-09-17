@@ -7,7 +7,7 @@ import (
 
 	"github.com/segmentio/kafka-go"
 
-	"pricemon/internal/kafkax"
+	"pricemon/internal/kafkalog"
 	"pricemon/internal/pricemon/outbox"
 )
 
@@ -26,8 +26,8 @@ func New(brokers []string, topic string) *Publisher {
 			BatchTimeout:           batchTimeout,
 			RequiredAcks:           kafka.RequireAll,
 			AllowAutoTopicCreation: true,
-			Logger:                 kafkax.Logger(),
-			ErrorLogger:            kafkax.ErrorLogger(),
+			Logger:                 kafkalog.Logger(),
+			ErrorLogger:            kafkalog.ErrorLogger(),
 		},
 	}
 }

@@ -1,4 +1,4 @@
-package kafkax
+package kafkalog
 
 import (
 	"fmt"

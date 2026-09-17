@@ -13,7 +13,7 @@ import (
 
 	"pricemon/internal/dealmanager/model"
 	"pricemon/internal/event"
-	"pricemon/internal/kafkax"
+	"pricemon/internal/kafkalog"
 )
 
 const capacityRecheckInterval = time.Second
@@ -42,19 +42,19 @@ func New(brokers []string, topic, groupID string, service dealService) *Consumer
 			Brokers:     brokers,
 			Topic:       topic,
 			GroupID:     groupID,
-			Logger:      kafkax.Logger(),
-			ErrorLogger: kafkax.ErrorLogger(),
+			Logger:      kafkalog.Logger(),
+			ErrorLogger: kafkalog.ErrorLogger(),
 		},
 		service: service,
 	}
 }
 
 func (c *Consumer) Run(ctx context.Context) error {
-	if err := kafkax.EnsureTopic(ctx, c.config.Brokers, c.config.Topic); err != nil {
+	if err := awaitTopic(ctx, c.config.Brokers, c.config.Topic); err != nil {
 		return err
 	}
 
-	if err := kafkax.AwaitCoordinator(ctx, c.config.Brokers, c.config.GroupID); err != nil {
+	if err := awaitCoordinator(ctx, c.config.Brokers, c.config.GroupID); err != nil {
 		return err
 	}
 
