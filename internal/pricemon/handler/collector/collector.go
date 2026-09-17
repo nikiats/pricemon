@@ -12,10 +12,10 @@ import (
 const maxBodyBytes = 1 << 20
 
 type Service interface {
-	ListCollectors(ctx context.Context, platformID int64) ([]model.Collector, error)
-	CreateCollector(ctx context.Context, platformID int64, name model.Name) (model.CollectorWithKey, error)
-	DeleteCollector(ctx context.Context, id string) error
-	RotateCollectorAPIKey(ctx context.Context, id string) (string, error)
+	List(ctx context.Context, platformID int64) ([]model.Collector, error)
+	Create(ctx context.Context, platformID int64, name model.Name) (model.CollectorWithKey, error)
+	Delete(ctx context.Context, id string) error
+	RotateAPIKey(ctx context.Context, id string) (string, error)
 }
 
 type Handler struct {
@@ -49,7 +49,7 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	found, err := h.service.ListCollectors(r.Context(), platformID)
+	found, err := h.service.List(r.Context(), platformID)
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
@@ -78,7 +78,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := h.service.CreateCollector(r.Context(), body.PlatformID, name)
+	created, err := h.service.Create(r.Context(), body.PlatformID, name)
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
@@ -92,7 +92,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
-	if err := h.service.DeleteCollector(r.Context(), r.PathValue("collectorId")); err != nil {
+	if err := h.service.Delete(r.Context(), r.PathValue("collectorId")); err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
 	}
@@ -101,7 +101,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) RotateAPIKey(w http.ResponseWriter, r *http.Request) {
-	key, err := h.service.RotateCollectorAPIKey(r.Context(), r.PathValue("collectorId"))
+	key, err := h.service.RotateAPIKey(r.Context(), r.PathValue("collectorId"))
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return

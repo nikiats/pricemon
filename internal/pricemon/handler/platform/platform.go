@@ -12,9 +12,9 @@ import (
 const maxBodyBytes = 1 << 20
 
 type Service interface {
-	ListPlatforms(ctx context.Context) ([]model.Platform, error)
-	CreatePlatform(ctx context.Context, name model.Name) (model.Platform, error)
-	DeletePlatform(ctx context.Context, id int64) error
+	List(ctx context.Context) ([]model.Platform, error)
+	Create(ctx context.Context, name model.Name) (model.Platform, error)
+	Delete(ctx context.Context, id int64) error
 }
 
 type Handler struct {
@@ -31,7 +31,7 @@ type platform struct {
 }
 
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
-	found, err := h.service.ListPlatforms(r.Context())
+	found, err := h.service.List(r.Context())
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
@@ -59,7 +59,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	created, err := h.service.CreatePlatform(r.Context(), name)
+	created, err := h.service.Create(r.Context(), name)
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
@@ -76,7 +76,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.DeletePlatform(r.Context(), platformID); err != nil {
+	if err := h.service.Delete(r.Context(), platformID); err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
 	}

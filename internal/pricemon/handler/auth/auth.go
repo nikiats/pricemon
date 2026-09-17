@@ -11,7 +11,7 @@ import (
 type platformIDKey struct{}
 
 type Service interface {
-	ResolveCollector(ctx context.Context, apiKey string) (model.Collector, error)
+	Resolve(ctx context.Context, apiKey string) (model.Collector, error)
 }
 
 type Middleware struct {
@@ -31,7 +31,7 @@ func (m *Middleware) Collector(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		collector, err := m.service.ResolveCollector(r.Context(), token)
+		collector, err := m.service.Resolve(r.Context(), token)
 		if err != nil {
 			httpx.WriteError(w, http.StatusUnauthorized, httpx.CodeUnauthorized)
 			return

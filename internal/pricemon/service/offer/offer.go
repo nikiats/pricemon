@@ -1,15 +1,42 @@
-package service
+package offer
 
 import (
 	"context"
 	"errors"
 	"fmt"
 
+	"pricemon/internal/apperr"
 	"pricemon/internal/pricemon/model"
 	"pricemon/internal/pricemon/repository"
 )
 
-func (s *Service) ApplyOfferChanges(ctx context.Context, platformID int64, changes model.OfferChanges) (model.OfferBatchResult, error) {
+var (
+	ErrUnknownPlatform = apperr.New(apperr.Invalid, "unknown_platform", "platform does not exist")
+	ErrDuplicate       = apperr.New(apperr.Invalid, "duplicate_offer", "offer listed more than once")
+)
+
+type store interface {
+	WithTx(ctx context.Context, fn func(context.Context) error) error
+
+	UpsertItem(ctx context.Context, name model.Name) (model.Item, error)
+	UpsertOffer(ctx context.Context, platformID, itemID int64, side model.Side, price int64) (bool, error)
+	DeleteOffer(ctx context.Context, platformID, itemID int64, side model.Side) (bool, error)
+}
+
+type dealRefresher interface {
+	Refresh(ctx context.Context, itemID int64) error
+}
+
+type Service struct {
+	repo  store
+	deals dealRefresher
+}
+
+func New(repo store, deals dealRefresher) *Service {
+	return &Service{repo: repo, deals: deals}
+}
+
+func (s *Service) Apply(ctx context.Context, platformID int64, changes model.OfferChanges) (model.OfferBatchResult, error) {
 	items, err := groupByItem(changes)
 	if err != nil {
 		return model.OfferBatchResult{}, err
@@ -62,7 +89,7 @@ func (s *Service) applyItemChanges(ctx context.Context, platformID int64, itemNa
 			}
 		}
 
-		return s.refreshBestDeal(ctx, item.ID)
+		return s.deals.Refresh(ctx, item.ID)
 	})
 	switch {
 	case errors.Is(err, repository.ErrNoRelation):
@@ -96,7 +123,7 @@ func groupByItem(changes model.OfferChanges) (map[model.Name][]model.OfferChange
 func addChange(items map[model.Name][]model.OfferChange, name model.Name, change model.OfferChange) error {
 	for _, existing := range items[name] {
 		if existing.Side == change.Side {
-			return ErrDuplicateOffer
+			return ErrDuplicate
 		}
 	}
 

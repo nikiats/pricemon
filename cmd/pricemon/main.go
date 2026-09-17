@@ -15,7 +15,10 @@ import (
 	"pricemon/internal/pricemon/query"
 	"pricemon/internal/pricemon/repository"
 	"pricemon/internal/pricemon/repository/migrations"
-	"pricemon/internal/pricemon/service"
+	"pricemon/internal/pricemon/service/collector"
+	"pricemon/internal/pricemon/service/deal"
+	"pricemon/internal/pricemon/service/offer"
+	"pricemon/internal/pricemon/service/platform"
 )
 
 func main() {
@@ -49,7 +52,15 @@ func run() error {
 	relay := outbox.New(repo, pub)
 
 	mux := http.NewServeMux()
-	handler.New(service.New(repo), query.NewReader(pool), httpx.NewServiceTokens(cfg.Service.Tokens)).Register(mux)
+	deals := deal.New(repo)
+
+	handler.New(
+		platform.New(repo, deals),
+		collector.New(repo),
+		offer.New(repo, deals),
+		query.NewReader(pool),
+		httpx.NewServiceTokens(cfg.Service.Tokens),
+	).Register(mux)
 
 	return app.Run(ctx, app.Service{
 		Server:  cfg.Server,

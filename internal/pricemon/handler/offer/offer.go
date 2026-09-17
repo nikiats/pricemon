@@ -12,7 +12,7 @@ import (
 const maxBodyBytes = 4 << 20
 
 type Service interface {
-	ApplyOfferChanges(ctx context.Context, platformID int64, changes model.OfferChanges) (model.OfferBatchResult, error)
+	Apply(ctx context.Context, platformID int64, changes model.OfferChanges) (model.OfferBatchResult, error)
 }
 
 type Handler struct {
@@ -59,7 +59,7 @@ func (h *Handler) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.service.ApplyOfferChanges(r.Context(), platformID, model.OfferChanges{
+	result, err := h.service.Apply(r.Context(), platformID, model.OfferChanges{
 		Set: []model.Offer{set},
 	})
 	if err != nil {
@@ -83,7 +83,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := h.service.ApplyOfferChanges(
+	result, err := h.service.Apply(
 		r.Context(),
 		platformID,
 		model.OfferChanges{Delete: []model.OfferKey{key}},
@@ -152,7 +152,7 @@ func (h *Handler) PostBatch(w http.ResponseWriter, r *http.Request) {
 		changes.Delete = append(changes.Delete, key)
 	}
 
-	result, err := h.service.ApplyOfferChanges(r.Context(), platformID, changes)
+	result, err := h.service.Apply(r.Context(), platformID, changes)
 	if err != nil {
 		httpx.WriteAppError(w, r, err)
 		return
