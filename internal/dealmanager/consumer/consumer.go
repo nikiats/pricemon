@@ -50,6 +50,10 @@ func New(brokers []string, topic, groupID string, service dealService) *Consumer
 }
 
 func (c *Consumer) Run(ctx context.Context) error {
+	if err := kafkax.EnsureTopic(ctx, c.config.Brokers, c.config.Topic); err != nil {
+		return err
+	}
+
 	if err := kafkax.AwaitCoordinator(ctx, c.config.Brokers, c.config.GroupID); err != nil {
 		return err
 	}
