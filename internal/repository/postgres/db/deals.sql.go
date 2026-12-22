@@ -16,6 +16,7 @@ const listDealsPage = `-- name: ListDealsPage :many
 SELECT
     summary.item_id,
     items.name AS item_name,
+    items.sku AS item_sku,
     summary.buy_platform_id,
     buy_platform.name AS buy_platform_name,
     summary.sell_platform_id,
@@ -39,6 +40,7 @@ type ListDealsPageParams struct {
 type ListDealsPageRow struct {
 	ItemID           int64
 	ItemName         string
+	ItemSku          string
 	BuyPlatformID    uuid.UUID
 	BuyPlatformName  string
 	SellPlatformID   uuid.UUID
@@ -60,6 +62,7 @@ func (q *Queries) ListDealsPage(ctx context.Context, arg ListDealsPageParams) ([
 		if err := rows.Scan(
 			&i.ItemID,
 			&i.ItemName,
+			&i.ItemSku,
 			&i.BuyPlatformID,
 			&i.BuyPlatformName,
 			&i.SellPlatformID,

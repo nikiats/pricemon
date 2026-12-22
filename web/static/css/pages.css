@@ -16,6 +16,12 @@
 	margin-bottom: 30px;
 }
 
+.item-sku {
+	margin-right: 6px;
+	color: #777;
+	cursor: help;
+}
+
 .platforms, .prices { white-space: nowrap; }
 
 .arrow { color: #999; padding: 0 5px; }

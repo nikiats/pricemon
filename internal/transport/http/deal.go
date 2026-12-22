@@ -39,6 +39,7 @@ type dealPlatform struct {
 type item struct {
 	ID   int64  `json:"id"`
 	Name string `json:"name"`
+	SKU  string `json:"sku"`
 }
 
 type dealBody struct {
@@ -67,7 +68,7 @@ func (h *dealHandler) List(w http.ResponseWriter, r *http.Request) {
 	deals := make([]dealBody, 0, len(found))
 	for _, source := range found {
 		deals = append(deals, dealBody{
-			Item:         item{ID: source.ItemID, Name: source.ItemName},
+			Item:         item{ID: source.ItemID, Name: source.ItemName, SKU: source.ItemSKU},
 			BuyPlatform:  dealPlatform{ID: source.BuyPlatform.ID, Name: source.BuyPlatform.Name},
 			SellPlatform: dealPlatform{ID: source.SellPlatform.ID, Name: source.SellPlatform.Name},
 			BuyPrice:     source.BuyPrice,

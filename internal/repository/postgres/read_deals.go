@@ -21,6 +21,7 @@ type DealPlatform struct {
 type Deal struct {
 	ItemID       int64
 	ItemName     string
+	ItemSKU      string
 	BuyPlatform  DealPlatform
 	SellPlatform DealPlatform
 	BuyPrice     int64
@@ -59,6 +60,7 @@ func (r *Reader) Deals(ctx context.Context, page Page) ([]Deal, error) {
 		deals = append(deals, Deal{
 			ItemID:       row.ItemID,
 			ItemName:     row.ItemName,
+			ItemSKU:      row.ItemSku,
 			BuyPlatform:  DealPlatform{ID: row.BuyPlatformID, Name: row.BuyPlatformName},
 			SellPlatform: DealPlatform{ID: row.SellPlatformID, Name: row.SellPlatformName},
 			BuyPrice:     row.BuyPrice,

@@ -29,16 +29,32 @@ function platformsCell(deal) {
 	return element;
 }
 
+function itemCell(item) {
+	const element = document.createElement('td');
+	element.className = 'name';
+
+	const info = document.createElement('span');
+	info.className = 'item-sku';
+	info.textContent = 'ⓘ';
+	info.title = `SKU: ${text(item?.sku)}`;
+	info.tabIndex = 0;
+	info.setAttribute('aria-label', info.title);
+
+	element.append(info, document.createTextNode(text(item?.name)));
+	return element;
+}
+
 function addRows(deals) {
 	for (const deal of deals) {
 		const delta = difference(deal.buyPrice, deal.sellPrice);
 		const row = document.createElement('tr');
 
 		row.append(
-			cell('name', text(deal.item?.name)),
+			itemCell(deal.item),
 			platformsCell(deal),
 			cell('prices', `${number(deal.buyPrice)} → ${number(deal.sellPrice)}`),
 			cell(`difference ${delta.className}`, delta.value),
+			cell('nowrap', moment(deal.actualAt)),
 		);
 		rows.append(row);
 	}

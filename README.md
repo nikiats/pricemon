@@ -3,6 +3,7 @@
 Мониторинг цен предметов на торговых площадках.
 
 ```bash
+cp .env.example .env
 docker compose up --build
 ```
 
