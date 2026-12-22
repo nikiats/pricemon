@@ -1,0 +1,728 @@
+openapi: '3.0.3'
+info:
+  title: Pricemon API
+  description: Взаимодействие с системой для загрузки предложений и получения возможных сделок
+  version: '1.0'
+servers:
+  - url: /v1
+paths:
+  /sessions:
+    post:
+      summary: Вход администратора
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, password]
+              properties:
+                login: {type: string}
+                password: {type: string}
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '200':
+          description: Выдан токен сессии
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [accessToken, expiresIn]
+                properties:
+                  accessToken: {type: string}
+                  expiresIn: {type: integer}
+        '401': {description: Неверный логин или пароль}
+  /sessions/current:
+    delete:
+      summary: Выход из сессии
+      security:
+        - SessionAuth: []
+      responses:
+        '204': {description: Сессия отозвана}
+        '401': {description: Сессия недействительна}
+  /items/{itemName}/offers/{side}:
+    get:
+      summary: Получить оффер площадки сборщика
+      operationId: getOffer
+      security:
+        - OffersCollectorAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ItemName'
+        - $ref: '#/components/parameters/Side'
+      responses:
+        '200':
+          description: Оффер
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    put:
+      summary: Создать или заменить оффер
+      operationId: putOffer
+      description: >-
+        Оффер — предложение купить или продать предмет на определённой платформе
+        по указанной цене. Предмет адресуется каноническим именем; если он ещё
+        неизвестен, сервер заводит его сам. Идентичность оффера складывается из
+        платформы, предмета и стороны, поэтому запрос по одному и тому же адресу
+        заменяет предыдущее предложение. Платформа определяется bearer-токеном.
+        Повторная отправка той же цены обновляет время ее подтверждения и может
+        изменить время актуальности рассчитанной сделки.
+      tags: ['Сборщики предложений']
+      security:
+        - OffersCollectorAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ItemName'
+        - $ref: '#/components/parameters/Side'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferPrice'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '200':
+          description: Оффер заменён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '201':
+          description: Оффер создан
+          headers:
+            Location:
+              description: URI созданного оффера
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Offer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      summary: Снять оффер
+      operationId: deleteOffer
+      description: Убирает предложение платформы по этому предмету и стороне.
+      tags: ['Сборщики предложений']
+      security:
+        - OffersCollectorAuth: []
+      parameters:
+        - $ref: '#/components/parameters/ItemName'
+        - $ref: '#/components/parameters/Side'
+      responses:
+        '204':
+          description: Оффер снят
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /offers/batch:
+    post:
+      summary: Пакетно изменить офферы
+      operationId: postOffersBatch
+      description: >-
+        Применяет к коллекции офферов платформы, определённой bearer-токеном,
+        сразу несколько изменений. Элемент set эквивалентен запросу PUT по адресу
+        оффера, элемент delete — запросу DELETE. Один и тот же оффер не может
+        встречаться в запросе дважды, в том числе одновременно в set и delete:
+        такой запрос отклоняется целиком, и ничего не применяется.
+        Изменения каждого предмета применяются отдельной транзакцией, поэтому
+        пакет не атомарен: при ответе 500 часть изменений может быть уже
+        применена. Повторно отправить тот же пакет безопасно.
+      tags: ['Сборщики предложений']
+      security:
+        - OffersCollectorAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                set:
+                  type: array
+                  description: Офферы, которые нужно создать или заменить
+                  items:
+                    $ref: '#/components/schemas/Offer'
+                delete:
+                  type: array
+                  description: Офферы, которые нужно снять
+                  items:
+                    $ref: '#/components/schemas/OfferKey'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '200':
+          description: Офферы обработаны
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OfferBatchResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /deals:
+    get:
+      summary: Получить список возможных сделок
+      operationId: listDeals
+      description: >-
+        Возможные сделки, вычисленные из текущих офферов, в порядке убывания
+        потенциальной прибыли.
+      tags: ['Веб-панель']
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Сколько сделок вернуть.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            maximum: 500
+            default: 100
+        - name: offset
+          in: query
+          required: false
+          description: Сколько сделок пропустить от начала списка.
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Страница списка возможных сделок
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deals]
+                properties:
+                  deals:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Deal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /platforms:
+    get:
+      summary: Получить список площадок
+      operationId: listPlatforms
+      tags: ['Администрирование']
+      security:
+        - SessionAuth: []
+      responses:
+        '200':
+          description: Площадки
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [platforms]
+                properties:
+                  platforms:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Platform'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      summary: Добавить площадку
+      operationId: createPlatform
+      tags: ['Администрирование']
+      security:
+        - SessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlatformInput'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '201':
+          description: Площадка создана
+          headers:
+            Location:
+              description: URI созданной площадки
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Platform'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Площадка с таким названием уже есть
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /platforms/{platformId}:
+    get:
+      summary: Получить площадку
+      operationId: getPlatform
+      security:
+        - SessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PlatformId'
+      responses:
+        '200':
+          description: Площадка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Platform'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      summary: Удалить площадку
+      operationId: deletePlatform
+      description: >-
+        Удаление необратимо и каскадное: вместе с площадкой пропадают все её
+        офферы, все привязанные к ней сборщики вместе с их ключами и все
+        торговые пары, в которых она участвовала.
+      tags: ['Администрирование']
+      security:
+        - SessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PlatformId'
+      responses:
+        '204':
+          description: Площадка удалена
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /collectors:
+    get:
+      summary: Получить список сборщиков
+      operationId: listCollectors
+      description: API-ключи в ответе не возвращаются — они известны только в момент выдачи.
+      tags: ['Администрирование']
+      security:
+        - SessionAuth: []
+      parameters:
+        - name: platformId
+          in: query
+          required: false
+          description: Показать только сборщиков этой площадки
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Сборщики
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [collectors]
+                properties:
+                  collectors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Collector'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/Internal'
+    post:
+      summary: Добавить сборщика
+      operationId: createCollector
+      description: >-
+        Создаёт сборщика, привязанного к площадке, и выдаёт для него случайный
+        API-ключ. Ключ возвращается единственный раз — в этом ответе; сервер хранит только
+        его хеш и показать ключ повторно не сможет.
+      tags: ['Администрирование']
+      security:
+        - SessionAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollectorInput'
+      responses:
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '201':
+          description: Сборщик создан
+          headers:
+            Location:
+              description: URI созданного сборщика
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectorWithKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /collectors/{collectorId}:
+    get:
+      summary: Получить сборщик без ключа доступа
+      operationId: getCollector
+      security:
+        - SessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CollectorId'
+      responses:
+        '200':
+          description: Сборщик
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collector'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+    delete:
+      summary: Удалить сборщика
+      operationId: deleteCollector
+      description: >-
+        Сборщик и его ключ перестают действовать немедленно. Уже загруженные им
+        офферы остаются — они принадлежат площадке, а не сборщику.
+      tags: ['Администрирование']
+      security:
+        - SessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CollectorId'
+      responses:
+        '204':
+          description: Сборщик удалён
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+  /collectors/{collectorId}/api-key:
+    post:
+      summary: Перевыпустить API-ключ сборщика
+      operationId: rotateCollectorApiKey
+      description: >-
+        Генерирует новый случайный ключ и немедленно обесценивает предыдущий.
+        Новый ключ возвращается один раз, в этом ответе.
+      tags: ['Администрирование']
+      security:
+        - SessionAuth: []
+      parameters:
+        - $ref: '#/components/parameters/CollectorId'
+      responses:
+        '200':
+          description: Ключ перевыпущен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/Internal'
+
+components:
+  parameters:
+    ItemName:
+      name: itemName
+      in: path
+      required: true
+      description: >-
+        Каноническое имя предмета. Если такого предмета ещё нет, он создаётся
+        при первой же загрузке оффера.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    Side:
+      name: side
+      in: path
+      required: true
+      description: Сторона предложения — купить или продать
+      schema:
+        $ref: '#/components/schemas/Side'
+    PlatformId:
+      name: platformId
+      in: path
+      required: true
+      description: ID площадки
+      schema:
+        type: string
+        format: uuid
+    CollectorId:
+      name: collectorId
+      in: path
+      required: true
+      description: ID сборщика
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Некорректный JSON
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PayloadTooLarge:
+      description: Тело запроса превышает допустимый размер
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Некорректные данные для авторизации или их отсутствие
+      headers:
+        WWW-Authenticate:
+          description: Схема авторизации Bearer
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: У токена нет доступа к платформе
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unprocessable:
+      description: Некорректные данные запроса
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Internal:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Side:
+      type: string
+      enum: [buy, sell]
+      description: >-
+        buy — платформа готова купить предмет по этой цене,
+        sell — платформа предлагает предмет к продаже по этой цене
+    Price:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Цена в минимальных единицах валюты
+    OfferPrice:
+      type: object
+      required: [price]
+      properties:
+        price:
+          $ref: '#/components/schemas/Price'
+    OfferKey:
+      type: object
+      required: [name, side]
+      description: Адрес оффера внутри платформы
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Каноническое имя предмета
+        side:
+          $ref: '#/components/schemas/Side'
+    Offer:
+      allOf:
+        - $ref: '#/components/schemas/OfferKey'
+        - type: object
+          required: [price]
+          properties:
+            price:
+              $ref: '#/components/schemas/Price'
+    OfferBatchResult:
+      type: object
+      required: [created, replaced, deleted]
+      properties:
+        created:
+          type: integer
+          minimum: 0
+          description: Число созданных офферов
+        replaced:
+          type: integer
+          minimum: 0
+          description: Число заменённых офферов
+        deleted:
+          type: integer
+          minimum: 0
+          description: Число фактически снятых офферов; отсутствовавшие не считаются
+    PlatformInput:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Название площадки, уникальное
+    Platform:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    CollectorInput:
+      type: object
+      required: [platformId, name]
+      properties:
+        platformId:
+          type: string
+          format: uuid
+          description: Площадка, от имени которой сборщик загружает офферы
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Человекочитаемое имя, чтобы отличать сборщиков одной площадки
+    Collector:
+      type: object
+      required: [id, platformId, name, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        platformId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    ApiKey:
+      type: object
+      required: [apiKey]
+      properties:
+        apiKey:
+          type: string
+          description: Случайный ключ сборщика; показывается только в этом ответе
+    CollectorWithKey:
+      allOf:
+        - $ref: '#/components/schemas/Collector'
+        - $ref: '#/components/schemas/ApiKey'
+    Item:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+    Deal:
+      type: object
+      required: [item, buyPlatform, sellPlatform, buyPrice, sellPrice, actualAt]
+      properties:
+        item:
+          $ref: '#/components/schemas/Item'
+        buyPlatform:
+          allOf:
+            - $ref: '#/components/schemas/Platform'
+          description: Площадка, на которой предмет покупается
+        sellPlatform:
+          allOf:
+            - $ref: '#/components/schemas/Platform'
+          description: Площадка, на которой предмет продаётся
+        buyPrice:
+          $ref: '#/components/schemas/Price'
+        sellPrice:
+          $ref: '#/components/schemas/Price'
+        actualAt:
+          type: string
+          format: date-time
+          description: >-
+            Время, на которое сделка актуальна: наиболее давнее из времён
+            обновления офферов покупки и продажи
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: Машиночитаемый код ошибки
+        message:
+          type: string
+          description: Описание ошибки
+
+  securitySchemes:
+    OffersCollectorAuth:
+      type: http
+      scheme: bearer
+      description: API-ключ сборщика предложений; определяет платформу
+    SessionAuth:
+      type: http
+      scheme: bearer
+      description: Токен сессии администратора

@@ -1,0 +1,1 @@
+if (requireAuth()) renderSession();

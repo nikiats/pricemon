@@ -1,174 +1,39 @@
 services:
-  web:
+  pricemon:
+    container_name: pricemon_service
     build:
       context: .
-      args:
-        SERVICE: web
-    container_name: pricemon_web
+      dockerfile: deploy/Dockerfile
     ports:
       - "8080:8080"
     env_file:
       - .env
     environment:
-      - PORT=8080
-      - HTTP_HOST=
-      - PRICEMON_URL=http://pricemon:8080
-      - DEALMANAGER_URL=http://dealmanager:8080
-      - DATABASE_URL=postgres://postgres:postgres@web_db:5432/web_db?sslmode=disable
+      HTTP_HOST: ""
+      PORT: "8080"
+      DATABASE_URL: postgres://postgres:postgres@db:5432/pricemon?sslmode=disable
     depends_on:
-      web_db:
+      db:
         condition: service_healthy
-      pricemon:
-        condition: service_healthy
-      dealmanager:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/readyz || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
     restart: unless-stopped
 
-  pricemon:
-    build:
-      context: .
-      args:
-        SERVICE: pricemon
-    container_name: pricemon_pricemon
-    ports:
-      - "8081:8080"
-    env_file:
-      - .env
-    environment:
-      - PORT=8080
-      - HTTP_HOST=
-      - DATABASE_URL=postgres://postgres:postgres@pricemon_db:5432/pricemon_db?sslmode=disable
-      - SERVICE_TOKEN=${PRICEMON_SERVICE_TOKEN}
-      - KAFKA_BROKERS=kafka:19092
-    depends_on:
-      pricemon_db:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/readyz || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-    restart: unless-stopped
-
-  dealmanager:
-    build:
-      context: .
-      args:
-        SERVICE: dealmanager
-    container_name: pricemon_dealmanager
-    ports:
-      - "8082:8080"
-    env_file:
-      - .env
-    environment:
-      - PORT=8080
-      - HTTP_HOST=
-      - DATABASE_URL=postgres://postgres:postgres@dealmanager_db:5432/dealmanager_db?sslmode=disable
-      - SERVICE_TOKEN=${DEALMANAGER_SERVICE_TOKEN}
-      - KAFKA_BROKERS=kafka:19092
-    depends_on:
-      dealmanager_db:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/readyz || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-    restart: unless-stopped
-
-  web_db:
+  db:
+    container_name: pricemon_db
     image: postgres:16-alpine
-    container_name: pricemon_web_db
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=web_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pricemon
     ports:
       - "5432:5432"
     volumes:
-      - web_data:/var/lib/postgresql/data
+      - pricemon_db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d web_db"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pricemon"]
       interval: 5s
       timeout: 5s
       retries: 5
-    restart: unless-stopped
-
-  pricemon_db:
-    image: postgres:16-alpine
-    container_name: pricemon_pricemon_db
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=pricemon_db
-    ports:
-      - "5433:5432"
-    volumes:
-      - pricemon_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d pricemon_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
-  dealmanager_db:
-    image: postgres:16-alpine
-    container_name: pricemon_dealmanager_db
-    environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=postgres
-      - POSTGRES_DB=dealmanager_db
-    ports:
-      - "5434:5432"
-    volumes:
-      - dealmanager_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d dealmanager_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
-  kafka:
-    image: apache/kafka:4.1.0
-    container_name: pricemon_kafka
-    environment:
-      - KAFKA_NODE_ID=1
-      - KAFKA_PROCESS_ROLES=broker,controller
-      - KAFKA_LISTENERS=PLAINTEXT://:19092,PLAINTEXT_HOST://:9092,CONTROLLER://:9093
-      - KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://kafka:19092,PLAINTEXT_HOST://localhost:9092
-      - KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
-      - KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT
-      - KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER
-      - KAFKA_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
-      - KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1
-      - KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1
-      - KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1
-      - KAFKA_NUM_PARTITIONS=3
-    ports:
-      - "9092:9092"
-    healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
-      interval: 10s
-      timeout: 10s
-      retries: 10
-      start_period: 20s
     restart: unless-stopped
 
 volumes:
-  web_data:
-  pricemon_data:
-  dealmanager_data:
+  pricemon_db:
