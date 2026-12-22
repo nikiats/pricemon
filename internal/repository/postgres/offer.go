@@ -10,23 +10,36 @@ import (
 	"pricemon/internal/repository/postgres/db"
 )
 
-// GetOffer возвращает цену предложения площадки по имени предмета и стороне.
-func (r *Repository) GetOffer(ctx context.Context, platformID uuid.UUID, key model.OfferKey) (int64, error) {
-	price, err := r.q(ctx).GetOffer(ctx, db.GetOfferParams{PlatformID: platformID, Name: key.ItemName.String(), Side: db.OfferSide(key.Side)})
+// GetOffer возвращает предложение площадки по SKU предмета и стороне.
+func (r *Repository) GetOffer(ctx context.Context, platformID uuid.UUID, key model.OfferKey) (model.Offer, error) {
+	row, err := r.q(ctx).GetOffer(ctx, db.GetOfferParams{PlatformID: platformID, Sku: key.SKU, Side: db.OfferSide(key.Side)})
 	if err != nil {
-		return 0, fmt.Errorf("get offer: %w", classify(err))
+		return model.Offer{}, fmt.Errorf("get offer: %w", classify(err))
 	}
-	return price, nil
+	return model.Offer{OfferKey: key, Name: row.Name, Price: row.Price}, nil
 }
 
-// UpsertItem создает предмет с указанным именем или возвращает существующий.
-func (r *Repository) UpsertItem(ctx context.Context, name model.Name) (model.Item, error) {
-	id, err := r.q(ctx).UpsertItem(ctx, name.String())
+// GetItemBySKU возвращает предмет по SKU.
+func (r *Repository) GetItemBySKU(ctx context.Context, sku string) (model.Item, error) {
+	row, err := r.q(ctx).GetItemBySKU(ctx, sku)
+	if err != nil {
+		return model.Item{}, fmt.Errorf("get item: %w", classify(err))
+	}
+	name, err := model.NewName(row.Name)
+	if err != nil {
+		return model.Item{}, fmt.Errorf("stored item %d has invalid name %q", row.ID, row.Name)
+	}
+	return model.Item{ID: row.ID, SKU: sku, Name: name}, nil
+}
+
+// UpsertItem создает предмет или возвращает существующий по SKU.
+func (r *Repository) UpsertItem(ctx context.Context, sku string, name model.Name) (model.Item, error) {
+	id, err := r.q(ctx).UpsertItem(ctx, db.UpsertItemParams{Sku: sku, Name: name.String()})
 	if err != nil {
 		return model.Item{}, fmt.Errorf("upsert item: %w", err)
 	}
 
-	return model.Item{ID: id, Name: name}, nil
+	return model.Item{ID: id, SKU: sku, Name: name}, nil
 }
 
 // LockItem блокирует строку предмета и возвращает его данные.

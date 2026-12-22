@@ -27,15 +27,17 @@ func ParseSide(value string) (Side, error) {
 	}
 }
 
-// OfferKey определяет предложение по имени предмета и стороне.
+// OfferKey определяет предложение по SKU предмета и стороне.
 type OfferKey struct {
-	ItemName Name
-	Side     Side
+	SKU  string
+	Side Side
 }
 
-// Offer содержит предложение с ценой для установки на площадке.
+// Offer содержит цену и имя предмета для установки предложения на площадке.
+// Имя требуется при первой загрузке SKU.
 type Offer struct {
 	OfferKey
+	Name  string
 	Price int64
 }
 

@@ -43,14 +43,14 @@ paths:
       responses:
         '204': {description: Сессия отозвана}
         '401': {description: Сессия недействительна}
-  /items/{itemName}/offers/{side}:
+  /items/{sku}/offers/{side}:
     get:
       summary: Получить оффер площадки сборщика
       operationId: getOffer
       security:
         - OffersCollectorAuth: []
       parameters:
-        - $ref: '#/components/parameters/ItemName'
+        - $ref: '#/components/parameters/ItemSKU'
         - $ref: '#/components/parameters/Side'
       responses:
         '200':
@@ -70,8 +70,8 @@ paths:
       operationId: putOffer
       description: >-
         Оффер — предложение купить или продать предмет на определённой платформе
-        по указанной цене. Предмет адресуется каноническим именем; если он ещё
-        неизвестен, сервер заводит его сам. Идентичность оффера складывается из
+        по указанной цене. Предмет адресуется общим SKU; если он ещё
+        неизвестен, сервер заводит его сам по переданному имени. Идентичность оффера складывается из
         платформы, предмета и стороны, поэтому запрос по одному и тому же адресу
         заменяет предыдущее предложение. Платформа определяется bearer-токеном.
         Повторная отправка той же цены обновляет время ее подтверждения и может
@@ -80,7 +80,7 @@ paths:
       security:
         - OffersCollectorAuth: []
       parameters:
-        - $ref: '#/components/parameters/ItemName'
+        - $ref: '#/components/parameters/ItemSKU'
         - $ref: '#/components/parameters/Side'
       requestBody:
         required: true
@@ -125,7 +125,7 @@ paths:
       security:
         - OffersCollectorAuth: []
       parameters:
-        - $ref: '#/components/parameters/ItemName'
+        - $ref: '#/components/parameters/ItemSKU'
         - $ref: '#/components/parameters/Side'
       responses:
         '204':
@@ -484,13 +484,13 @@ paths:
 
 components:
   parameters:
-    ItemName:
-      name: itemName
+    ItemSKU:
+      name: sku
       in: path
       required: true
       description: >-
-        Каноническое имя предмета. Если такого предмета ещё нет, он создаётся
-        при первой же загрузке оффера.
+        Единый SKU предмета. Если такого предмета ещё нет, он создаётся
+        при первой загрузке оффера с именем.
       schema:
         type: string
         minLength: 1
@@ -584,18 +584,23 @@ components:
       type: object
       required: [price]
       properties:
-        price:
-          $ref: '#/components/schemas/Price'
-    OfferKey:
-      type: object
-      required: [name, side]
-      description: Адрес оффера внутри платформы
-      properties:
         name:
           type: string
           minLength: 1
           maxLength: 200
-          description: Каноническое имя предмета
+          description: Название предмета; обязательно при первой загрузке SKU
+        price:
+          $ref: '#/components/schemas/Price'
+    OfferKey:
+      type: object
+      required: [sku, side]
+      description: Адрес оффера внутри платформы
+      properties:
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Единый SKU предмета
         side:
           $ref: '#/components/schemas/Side'
     Offer:
@@ -604,6 +609,11 @@ components:
         - type: object
           required: [price]
           properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 200
+              description: Название предмета; обязательно при первой загрузке SKU
             price:
               $ref: '#/components/schemas/Price'
     OfferBatchResult:

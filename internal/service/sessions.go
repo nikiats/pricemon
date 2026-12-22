@@ -57,7 +57,13 @@ func (s *Sessions) Login(ctx context.Context, login, password string) (string, i
 // При успешной проверке возвращает данные токена.
 func (s *Sessions) Authorize(ctx context.Context, token string) (*jwt.RegisteredClaims, error) {
 	claims := &jwt.RegisteredClaims{}
-	_, err := jwt.ParseWithClaims(token, claims, func(*jwt.Token) (any, error) { return s.secret, nil }, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
+	_, err := jwt.ParseWithClaims(
+		token,
+		claims,
+		s.signingKey,
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithExpirationRequired(),
+	)
 	if err != nil || claims.ID == "" || claims.Subject == "" {
 		return nil, ErrInvalidSession
 	}
@@ -76,6 +82,11 @@ func (s *Sessions) Authorize(ctx context.Context, token string) (*jwt.Registered
 		return nil, ErrInvalidSession
 	}
 	return claims, nil
+}
+
+// signingKey возвращает ключ для проверки подписи токена.
+func (s *Sessions) signingKey(*jwt.Token) (any, error) {
+	return s.secret, nil
 }
 
 // Logout отзывает токен сессии до истечения срока его действия.

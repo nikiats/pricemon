@@ -80,28 +80,33 @@ func (s *PlatformService) Create(ctx context.Context, name model.Name) (model.Pl
 // Удаление и пересчет выполняются в одной транзакции.
 func (s *PlatformService) Delete(ctx context.Context, id uuid.UUID) error {
 	err := s.repo.WithTx(ctx, func(ctx context.Context) error {
-		items, err := s.repo.ListItemsOfPlatform(ctx, id)
-		if err != nil {
-			return err
-		}
-
-		if err := s.repo.DeletePlatform(ctx, id); err != nil {
-			return err
-		}
-
-		for _, itemID := range items {
-			if err := s.deals.Refresh(ctx, itemID); err != nil {
-				return err
-			}
-		}
-
-		return nil
+		return s.deleteInTx(ctx, id)
 	})
 	switch {
 	case errors.Is(err, repository.ErrNotFound):
 		return ErrPlatformNotFound
 	case err != nil:
 		return fmt.Errorf("delete platform: %w", err)
+	}
+
+	return nil
+}
+
+// deleteInTx удаляет площадку и пересчитывает сделки в транзакции.
+func (s *PlatformService) deleteInTx(ctx context.Context, id uuid.UUID) error {
+	items, err := s.repo.ListItemsOfPlatform(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	if err := s.repo.DeletePlatform(ctx, id); err != nil {
+		return err
+	}
+
+	for _, itemID := range items {
+		if err := s.deals.Refresh(ctx, itemID); err != nil {
+			return err
+		}
 	}
 
 	return nil

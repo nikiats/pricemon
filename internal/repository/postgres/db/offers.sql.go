@@ -43,23 +43,44 @@ func (q *Queries) DeleteOffer(ctx context.Context, arg DeleteOfferParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const getItemBySKU = `-- name: GetItemBySKU :one
+SELECT id, name FROM items WHERE sku = $1
+`
+
+type GetItemBySKURow struct {
+	ID   int64
+	Name string
+}
+
+func (q *Queries) GetItemBySKU(ctx context.Context, sku string) (GetItemBySKURow, error) {
+	row := q.db.QueryRow(ctx, getItemBySKU, sku)
+	var i GetItemBySKURow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
+}
+
 const getOffer = `-- name: GetOffer :one
-SELECT offers.price FROM offers
+SELECT offers.price, items.name FROM offers
 JOIN items ON items.id = offers.item_id
-WHERE offers.platform_id = $1 AND items.name = $2 AND offers.side = $3
+WHERE offers.platform_id = $1 AND items.sku = $2 AND offers.side = $3
 `
 
 type GetOfferParams struct {
 	PlatformID uuid.UUID
-	Name       string
+	Sku        string
 	Side       OfferSide
 }
 
-func (q *Queries) GetOffer(ctx context.Context, arg GetOfferParams) (int64, error) {
-	row := q.db.QueryRow(ctx, getOffer, arg.PlatformID, arg.Name, arg.Side)
-	var price int64
-	err := row.Scan(&price)
-	return price, err
+type GetOfferRow struct {
+	Price int64
+	Name  string
+}
+
+func (q *Queries) GetOffer(ctx context.Context, arg GetOfferParams) (GetOfferRow, error) {
+	row := q.db.QueryRow(ctx, getOffer, arg.PlatformID, arg.Sku, arg.Side)
+	var i GetOfferRow
+	err := row.Scan(&i.Price, &i.Name)
+	return i, err
 }
 
 const listOffersOfItem = `-- name: ListOffersOfItem :many
@@ -161,14 +182,19 @@ func (q *Queries) UpsertBestDeal(ctx context.Context, arg UpsertBestDealParams) 
 }
 
 const upsertItem = `-- name: UpsertItem :one
-INSERT INTO items (name)
-VALUES ($1)
-ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+INSERT INTO items (sku, name)
+VALUES ($1, $2)
+ON CONFLICT (sku) DO UPDATE SET sku = EXCLUDED.sku
 RETURNING id
 `
 
-func (q *Queries) UpsertItem(ctx context.Context, name string) (int64, error) {
-	row := q.db.QueryRow(ctx, upsertItem, name)
+type UpsertItemParams struct {
+	Sku  string
+	Name string
+}
+
+func (q *Queries) UpsertItem(ctx context.Context, arg UpsertItemParams) (int64, error) {
+	row := q.db.QueryRow(ctx, upsertItem, arg.Sku, arg.Name)
 	var id int64
 	err := row.Scan(&id)
 	return id, err

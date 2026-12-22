@@ -28,17 +28,19 @@ func newOfferHandler(service offerService) *offerHandler {
 }
 
 type offerKeyBody struct {
-	Name string `json:"name"`
+	SKU  string `json:"sku"`
 	Side string `json:"side"`
 }
 
 type offerBody struct {
+	SKU   string `json:"sku"`
 	Name  string `json:"name"`
 	Side  string `json:"side"`
 	Price int64  `json:"price"`
 }
 
 type offerInput struct {
+	SKU   string `json:"sku"`
 	Name  string `json:"name"`
 	Side  string `json:"side"`
 	Price *int64 `json:"price"`
@@ -61,7 +63,7 @@ func (h *offerHandler) Get(w http.ResponseWriter, r *http.Request) {
 		WriteAppError(w, r, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, offerBody{Name: key.ItemName.String(), Side: string(key.Side), Price: found.Price})
+	WriteJSON(w, http.StatusOK, offerBody{SKU: key.SKU, Name: found.Name, Side: string(key.Side), Price: found.Price})
 }
 
 // Put создает или заменяет предложение предмета на площадке сборщика.
@@ -72,6 +74,7 @@ func (h *offerHandler) Put(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
+		Name  string `json:"name"`
 		Price *int64 `json:"price"`
 	}
 	if !DecodeJSON(w, r, offerMaxBodyBytes, &body) {
@@ -87,6 +90,14 @@ func (h *offerHandler) Put(w http.ResponseWriter, r *http.Request) {
 		WriteAppError(w, r, err)
 		return
 	}
+	if body.Name != "" {
+		name, err := model.NewName(body.Name)
+		if err != nil {
+			WriteAppError(w, r, err)
+			return
+		}
+		set.Name = name.String()
+	}
 
 	result, err := h.service.Apply(r.Context(), platformID, model.OfferChanges{
 		Set: []model.Offer{set},
@@ -96,7 +107,12 @@ func (h *offerHandler) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := offerBody{Name: key.ItemName.String(), Side: string(key.Side), Price: set.Price}
+	responseOffer, err := h.service.Get(r.Context(), platformID, key)
+	if err != nil {
+		WriteAppError(w, r, err)
+		return
+	}
+	response := offerBody{SKU: key.SKU, Name: responseOffer.Name, Side: string(key.Side), Price: set.Price}
 	if result.Created > 0 {
 		w.Header().Set("Location", r.URL.EscapedPath())
 		WriteJSON(w, http.StatusCreated, response)
@@ -163,7 +179,7 @@ func (h *offerHandler) PostBatch(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusUnprocessableEntity, CodeInvalidRequest)
 			return
 		}
-		key, err := offerKeyOf(item.Name, item.Side)
+		key, err := offerKeyOf(item.SKU, item.Side)
 		if err != nil {
 			WriteAppError(w, r, err)
 			return
@@ -174,12 +190,20 @@ func (h *offerHandler) PostBatch(w http.ResponseWriter, r *http.Request) {
 			WriteAppError(w, r, err)
 			return
 		}
+		if item.Name != "" {
+			name, err := model.NewName(item.Name)
+			if err != nil {
+				WriteAppError(w, r, err)
+				return
+			}
+			set.Name = name.String()
+		}
 
 		changes.Set = append(changes.Set, set)
 	}
 
 	for _, item := range body.Delete {
-		key, err := offerKeyOf(item.Name, item.Side)
+		key, err := offerKeyOf(item.SKU, item.Side)
 		if err != nil {
 			WriteAppError(w, r, err)
 			return
@@ -210,7 +234,7 @@ func (h *offerHandler) offerAddress(w http.ResponseWriter, r *http.Request) (uui
 		return uuid.Nil, model.OfferKey{}, false
 	}
 
-	key, err := offerKeyOf(r.PathValue("itemName"), r.PathValue("side"))
+	key, err := offerKeyOf(r.PathValue("sku"), r.PathValue("side"))
 	if err != nil {
 		WriteError(w, http.StatusNotFound, CodeNotFound)
 		return uuid.Nil, model.OfferKey{}, false
@@ -219,9 +243,9 @@ func (h *offerHandler) offerAddress(w http.ResponseWriter, r *http.Request) (uui
 	return platformID, key, true
 }
 
-// offerKeyOf проверяет имя и сторону и создает ключ предложения.
-func offerKeyOf(name, side string) (model.OfferKey, error) {
-	itemName, err := model.NewName(name)
+// offerKeyOf проверяет SKU и сторону и создает ключ предложения.
+func offerKeyOf(sku, side string) (model.OfferKey, error) {
+	itemSKU, err := model.NewName(sku)
 	if err != nil {
 		return model.OfferKey{}, err
 	}
@@ -231,5 +255,5 @@ func offerKeyOf(name, side string) (model.OfferKey, error) {
 		return model.OfferKey{}, err
 	}
 
-	return model.OfferKey{ItemName: itemName, Side: offerSide}, nil
+	return model.OfferKey{SKU: itemSKU.String(), Side: offerSide}, nil
 }
