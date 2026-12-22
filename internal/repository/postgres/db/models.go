@@ -63,9 +63,8 @@ type Collector struct {
 }
 
 type Item struct {
-	ID   int64
-	Sku  string
-	Name string
+	ID  int64
+	Sku string
 }
 
 type Offer struct {

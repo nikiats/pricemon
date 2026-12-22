@@ -8,7 +8,7 @@ const maxNameLength = 200
 
 var ErrInvalidName = NewError(Invalid, "invalid_request", "invalid name")
 
-// Name представляет проверенное имя предмета, площадки или сборщика.
+// Name представляет проверенное имя площадки или сборщика.
 type Name struct {
 	value string
 }

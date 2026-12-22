@@ -24,7 +24,7 @@ type offerStore interface {
 	GetOffer(ctx context.Context, platformID uuid.UUID, key model.OfferKey) (model.Offer, error)
 
 	GetItemBySKU(ctx context.Context, sku string) (model.Item, error)
-	UpsertItem(ctx context.Context, sku string, name model.Name) (model.Item, error)
+	UpsertItem(ctx context.Context, sku string) (model.Item, error)
 	UpsertOffer(ctx context.Context, platformID uuid.UUID, itemID int64, side model.Side, price int64) (bool, error)
 	DeleteOffer(ctx context.Context, platformID uuid.UUID, itemID int64, side model.Side) (bool, error)
 }
@@ -82,7 +82,7 @@ func (s *OfferService) Apply(ctx context.Context, platformID uuid.UUID, changes 
 }
 
 // applyItemChanges применяет изменения одного предмета и пересчитывает его сделку.
-func (s *OfferService) applyItemChanges(ctx context.Context, platformID uuid.UUID, sku string, changes itemChanges) (model.OfferBatchResult, error) {
+func (s *OfferService) applyItemChanges(ctx context.Context, platformID uuid.UUID, sku string, changes []model.OfferChange) (model.OfferBatchResult, error) {
 	var result model.OfferBatchResult
 
 	err := s.repo.WithTx(ctx, func(ctx context.Context) error {
@@ -101,24 +101,20 @@ func (s *OfferService) applyItemChanges(ctx context.Context, platformID uuid.UUI
 }
 
 // applyItemChangesInTx находит или создает предмет и применяет изменения в транзакции.
-func (s *OfferService) applyItemChangesInTx(ctx context.Context, platformID uuid.UUID, sku string, changes itemChanges) (model.OfferBatchResult, error) {
+func (s *OfferService) applyItemChangesInTx(ctx context.Context, platformID uuid.UUID, sku string, changes []model.OfferChange) (model.OfferBatchResult, error) {
 	var result model.OfferBatchResult
 
 	item, err := s.repo.GetItemBySKU(ctx, sku)
 	if errors.Is(err, repository.ErrNotFound) {
-		if changes.name == "" {
-			for _, change := range changes.set {
-				if !change.Delete {
-					return result, model.ErrInvalidName
-				}
+		for _, change := range changes {
+			if !change.Delete {
+				item, err = s.repo.UpsertItem(ctx, sku)
+				break
 			}
+		}
+		if errors.Is(err, repository.ErrNotFound) {
 			return result, nil
 		}
-		name, err := model.NewName(changes.name)
-		if err != nil {
-			return result, err
-		}
-		item, err = s.repo.UpsertItem(ctx, sku, name)
 		if err != nil {
 			return result, err
 		}
@@ -126,7 +122,7 @@ func (s *OfferService) applyItemChangesInTx(ctx context.Context, platformID uuid
 		return result, err
 	}
 
-	for _, change := range changes.set {
+	for _, change := range changes {
 		if change.Delete {
 			deleted, err := s.repo.DeleteOffer(ctx, platformID, item.ID, change.Side)
 			if err != nil {
@@ -152,25 +148,19 @@ func (s *OfferService) applyItemChangesInTx(ctx context.Context, platformID uuid
 	return result, s.deals.Refresh(ctx, item.ID)
 }
 
-// itemChanges содержит имя и изменения предложений одного предмета.
-type itemChanges struct {
-	name string
-	set  []model.OfferChange
-}
-
 // groupByItem группирует изменения по предметам и проверяет отсутствие повторов.
-func groupByItem(changes model.OfferChanges) (map[string]itemChanges, error) {
-	items := make(map[string]itemChanges)
+func groupByItem(changes model.OfferChanges) (map[string][]model.OfferChange, error) {
+	items := make(map[string][]model.OfferChange)
 
 	for _, offer := range changes.Set {
 		change := model.OfferChange{Side: offer.Side, Price: offer.Price}
-		if err := addChange(items, offer.SKU, offer.Name, change); err != nil {
+		if err := addChange(items, offer.SKU, change); err != nil {
 			return nil, err
 		}
 	}
 	for _, key := range changes.Delete {
 		change := model.OfferChange{Side: key.Side, Delete: true}
-		if err := addChange(items, key.SKU, "", change); err != nil {
+		if err := addChange(items, key.SKU, change); err != nil {
 			return nil, err
 		}
 	}
@@ -179,18 +169,13 @@ func groupByItem(changes model.OfferChanges) (map[string]itemChanges, error) {
 }
 
 // addChange добавляет изменение предмета, если его сторона еще не встречалась.
-func addChange(items map[string]itemChanges, sku, name string, change model.OfferChange) error {
-	item := items[sku]
-	for _, existing := range item.set {
+func addChange(items map[string][]model.OfferChange, sku string, change model.OfferChange) error {
+	for _, existing := range items[sku] {
 		if existing.Side == change.Side {
 			return ErrDuplicate
 		}
 	}
 
-	if item.name == "" {
-		item.name = name
-	}
-	item.set = append(item.set, change)
-	items[sku] = item
+	items[sku] = append(items[sku], change)
 	return nil
 }

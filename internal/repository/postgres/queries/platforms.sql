@@ -18,5 +18,5 @@ WHERE id = $1;
 SELECT offers.item_id FROM offers
 JOIN items ON items.id = offers.item_id
 WHERE offers.platform_id = $1
-GROUP BY offers.item_id, items.name
-ORDER BY items.name;
+GROUP BY offers.item_id, items.sku
+ORDER BY items.sku;

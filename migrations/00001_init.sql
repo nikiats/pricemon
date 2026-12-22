@@ -13,8 +13,7 @@ CREATE TABLE platforms (
 
 CREATE TABLE items (
     id   bigserial PRIMARY KEY,
-    sku  text NOT NULL UNIQUE,
-    name text NOT NULL
+    sku  text NOT NULL UNIQUE
 );
 
 CREATE TABLE collectors (

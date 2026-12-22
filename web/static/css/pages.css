@@ -16,11 +16,29 @@
 	margin-bottom: 30px;
 }
 
-.item-sku {
-	margin-right: 6px;
-	color: #777;
-	cursor: help;
+#sku-dialog {
+	width: min(600px, calc(100% - 28px));
+	border: 1px solid #161616;
+	padding: 20px;
 }
+
+#sku-dialog::backdrop { background: rgb(0 0 0 / 40%); }
+
+#sku-form {
+	display: grid;
+	gap: 12px;
+}
+
+#sku-code {
+	width: 100%;
+	min-height: 180px;
+	padding: 10px;
+	border: 1px solid #bdbdbd;
+	font: inherit;
+	resize: vertical;
+}
+
+#sku-display-error:empty { display: none; }
 
 .platforms, .prices { white-space: nowrap; }
 

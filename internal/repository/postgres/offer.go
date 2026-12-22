@@ -12,50 +12,41 @@ import (
 
 // GetOffer возвращает предложение площадки по SKU предмета и стороне.
 func (r *Repository) GetOffer(ctx context.Context, platformID uuid.UUID, key model.OfferKey) (model.Offer, error) {
-	row, err := r.q(ctx).GetOffer(ctx, db.GetOfferParams{PlatformID: platformID, Sku: key.SKU, Side: db.OfferSide(key.Side)})
+	price, err := r.q(ctx).GetOffer(ctx, db.GetOfferParams{PlatformID: platformID, Sku: key.SKU, Side: db.OfferSide(key.Side)})
 	if err != nil {
 		return model.Offer{}, fmt.Errorf("get offer: %w", classify(err))
 	}
-	return model.Offer{OfferKey: key, Name: row.Name, Price: row.Price}, nil
+	return model.Offer{OfferKey: key, Price: price}, nil
 }
 
 // GetItemBySKU возвращает предмет по SKU.
 func (r *Repository) GetItemBySKU(ctx context.Context, sku string) (model.Item, error) {
-	row, err := r.q(ctx).GetItemBySKU(ctx, sku)
+	id, err := r.q(ctx).GetItemBySKU(ctx, sku)
 	if err != nil {
 		return model.Item{}, fmt.Errorf("get item: %w", classify(err))
 	}
-	name, err := model.NewName(row.Name)
-	if err != nil {
-		return model.Item{}, fmt.Errorf("stored item %d has invalid name %q", row.ID, row.Name)
-	}
-	return model.Item{ID: row.ID, SKU: sku, Name: name}, nil
+	return model.Item{ID: id, SKU: sku}, nil
 }
 
 // UpsertItem создает предмет или возвращает существующий по SKU.
-func (r *Repository) UpsertItem(ctx context.Context, sku string, name model.Name) (model.Item, error) {
-	id, err := r.q(ctx).UpsertItem(ctx, db.UpsertItemParams{Sku: sku, Name: name.String()})
+func (r *Repository) UpsertItem(ctx context.Context, sku string) (model.Item, error) {
+	id, err := r.q(ctx).UpsertItem(ctx, sku)
 	if err != nil {
 		return model.Item{}, fmt.Errorf("upsert item: %w", err)
 	}
 
-	return model.Item{ID: id, SKU: sku, Name: name}, nil
+	return model.Item{ID: id, SKU: sku}, nil
 }
 
 // LockItem блокирует строку предмета и возвращает его данные.
 // Для удержания блокировки до завершения операции должен вызываться в транзакции.
 func (r *Repository) LockItem(ctx context.Context, itemID int64) (model.Item, error) {
-	raw, err := r.q(ctx).LockItem(ctx, itemID)
+	sku, err := r.q(ctx).LockItem(ctx, itemID)
 	if err != nil {
 		return model.Item{}, fmt.Errorf("lock item: %w", classify(err))
 	}
 
-	name, err := model.NewName(raw)
-	if err != nil {
-		return model.Item{}, fmt.Errorf("stored item %d has invalid name %q", itemID, raw)
-	}
-
-	return model.Item{ID: itemID, Name: name}, nil
+	return model.Item{ID: itemID, SKU: sku}, nil
 }
 
 // UpsertOffer создает или обновляет предложение предмета на площадке.

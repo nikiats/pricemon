@@ -20,9 +20,25 @@
 		</div>
 	</header>
 
+	<p><button type="button" id="sku-settings">Отображение SKU</button></p>
+	<dialog id="sku-dialog" aria-labelledby="sku-dialog-title">
+		<form id="sku-form">
+			<h2 id="sku-dialog-title">Отображение SKU</h2>
+			<label for="sku-code">Функция должна возвращать строку</label>
+			<textarea id="sku-code" spellcheck="false" required></textarea>
+			<p id="sku-error" class="form-error" aria-live="polite"></p>
+			<div class="actions">
+				<button type="submit">Применить</button>
+				<button type="button" id="sku-reset">Сбросить</button>
+				<button type="button" id="sku-cancel">Отмена</button>
+			</div>
+		</form>
+	</dialog>
+	<p id="sku-display-error" class="form-error" aria-live="polite"></p>
+
 	<div class="table-wrap">
 		<table>
-			<thead><tr><th>Предмет</th><th>Площадки</th><th>Цены</th><th>Разница</th><th>Актуально на</th></tr></thead>
+			<thead><tr><th>SKU</th><th>Площадки</th><th>Цены</th><th>Разница</th><th>Актуально на</th></tr></thead>
 			<tbody id="rows"></tbody>
 		</table>
 	</div>

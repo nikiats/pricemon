@@ -1,7 +1,6 @@
 -- name: ListDealsPage :many
 SELECT
     summary.item_id,
-    items.name AS item_name,
     items.sku AS item_sku,
     summary.buy_platform_id,
     buy_platform.name AS buy_platform_name,

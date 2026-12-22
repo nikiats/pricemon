@@ -33,11 +33,9 @@ type OfferKey struct {
 	Side Side
 }
 
-// Offer содержит цену и имя предмета для установки предложения на площадке.
-// Имя требуется при первой загрузке SKU.
+// Offer содержит предложение с ценой для установки на площадке.
 type Offer struct {
 	OfferKey
-	Name  string
 	Price int64
 }
 

@@ -72,7 +72,7 @@ paths:
       summary: Создать или заменить оффер
       operationId: putOffer
       description: >-
-        Площадка определяется по ключу сборщика. Для нового SKU требуется имя.
+        Площадка определяется по ключу сборщика. Новый предмет создается по SKU.
         Повторный запрос заменяет цену и обновляет время оффера.
       tags: ['Предложения']
       security:
@@ -568,11 +568,6 @@ components:
       type: object
       required: [price]
       properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-          description: Имя предмета, обязательно для нового SKU
         price:
           $ref: '#/components/schemas/Price'
     OfferKey:
@@ -593,11 +588,6 @@ components:
         - type: object
           required: [price]
           properties:
-            name:
-              type: string
-              minLength: 1
-              maxLength: 200
-              description: Имя предмета, обязательно для нового SKU
             price:
               $ref: '#/components/schemas/Price'
     OfferBatchResult:
@@ -672,10 +662,9 @@ components:
         - $ref: '#/components/schemas/ApiKey'
     Item:
       type: object
-      required: [id, name, sku]
+      required: [id, sku]
       properties:
         id: { type: integer, format: int64 }
-        name: { type: string }
         sku: { type: string }
     Deal:
       type: object

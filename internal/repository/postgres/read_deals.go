@@ -20,7 +20,6 @@ type DealPlatform struct {
 // Deal содержит данные сохраненной сделки для отображения.
 type Deal struct {
 	ItemID       int64
-	ItemName     string
 	ItemSKU      string
 	BuyPlatform  DealPlatform
 	SellPlatform DealPlatform
@@ -59,7 +58,6 @@ func (r *Reader) Deals(ctx context.Context, page Page) ([]Deal, error) {
 	for _, row := range rows {
 		deals = append(deals, Deal{
 			ItemID:       row.ItemID,
-			ItemName:     row.ItemName,
 			ItemSKU:      row.ItemSku,
 			BuyPlatform:  DealPlatform{ID: row.BuyPlatformID, Name: row.BuyPlatformName},
 			SellPlatform: DealPlatform{ID: row.SellPlatformID, Name: row.SellPlatformName},

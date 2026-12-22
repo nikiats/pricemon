@@ -1,14 +1,14 @@
 -- name: UpsertItem :one
-INSERT INTO items (sku, name)
-VALUES ($1, $2)
+INSERT INTO items (sku)
+VALUES ($1)
 ON CONFLICT (sku) DO UPDATE SET sku = EXCLUDED.sku
 RETURNING id;
 
 -- name: GetItemBySKU :one
-SELECT id, name FROM items WHERE sku = $1;
+SELECT id FROM items WHERE sku = $1;
 
 -- name: GetOffer :one
-SELECT offers.price, items.name FROM offers
+SELECT offers.price FROM offers
 JOIN items ON items.id = offers.item_id
 WHERE offers.platform_id = $1 AND items.sku = $2 AND offers.side = $3;
 
@@ -26,7 +26,7 @@ WHERE platform_id = $1
   AND side = $3;
 
 -- name: LockItem :one
-SELECT name FROM items
+SELECT sku FROM items
 WHERE id = $1
 FOR UPDATE;
 
