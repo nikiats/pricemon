@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	model "pricemon/internal/domain"
 	"pricemon/internal/repository/postgres/db"
@@ -12,11 +13,18 @@ import (
 
 // GetOffer возвращает предложение площадки по SKU предмета и стороне.
 func (r *Repository) GetOffer(ctx context.Context, platformID uuid.UUID, key model.OfferKey) (model.Offer, error) {
-	price, err := r.q(ctx).GetOffer(ctx, db.GetOfferParams{PlatformID: platformID, Sku: key.SKU, Side: db.OfferSide(key.Side)})
+	row, err := r.q(ctx).GetOffer(ctx, db.GetOfferParams{PlatformID: platformID, Sku: key.SKU, Side: db.OfferSide(key.Side)})
 	if err != nil {
 		return model.Offer{}, fmt.Errorf("get offer: %w", classify(err))
 	}
-	return model.Offer{OfferKey: key, Price: price}, nil
+	return model.Offer{OfferKey: key, Price: row.Price, Quantity: &row.Quantity}, nil
+}
+
+func nullableInt64(value pgtype.Int8) *int64 {
+	if !value.Valid {
+		return nil
+	}
+	return &value.Int64
 }
 
 // GetItemBySKU возвращает предмет по SKU.
@@ -51,12 +59,17 @@ func (r *Repository) LockItem(ctx context.Context, itemID int64) (model.Item, er
 
 // UpsertOffer создает или обновляет предложение предмета на площадке.
 // Возвращает true, если предложение было создано.
-func (r *Repository) UpsertOffer(ctx context.Context, platformID uuid.UUID, itemID int64, side model.Side, price int64) (bool, error) {
+func (r *Repository) UpsertOffer(ctx context.Context, platformID uuid.UUID, itemID int64, side model.Side, price int64, quantity *int64) (bool, error) {
+	storedQuantity := int64(1)
+	if quantity != nil {
+		storedQuantity = *quantity
+	}
 	created, err := r.q(ctx).UpsertOffer(ctx, db.UpsertOfferParams{
 		PlatformID: platformID,
 		ItemID:     itemID,
 		Side:       db.OfferSide(side),
 		Price:      price,
+		Quantity:   storedQuantity,
 	})
 	if err != nil {
 		return false, fmt.Errorf("upsert offer: %w", classify(err))

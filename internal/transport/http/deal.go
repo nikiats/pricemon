@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	query "pricemon/internal/repository/postgres"
 )
@@ -47,6 +48,8 @@ type dealBody struct {
 	SellPlatform dealPlatform `json:"sellPlatform"`
 	BuyPrice     int64        `json:"buyPrice"`
 	SellPrice    int64        `json:"sellPrice"`
+	BuyQuantity  *int64       `json:"buyQuantity"`
+	SellQuantity *int64       `json:"sellQuantity"`
 	ActualAt     time.Time    `json:"actualAt"`
 }
 
@@ -72,6 +75,8 @@ func (h *dealHandler) List(w http.ResponseWriter, r *http.Request) {
 			SellPlatform: dealPlatform{ID: source.SellPlatform.ID, Name: source.SellPlatform.Name},
 			BuyPrice:     source.BuyPrice,
 			SellPrice:    source.SellPrice,
+			BuyQuantity:  source.BuyQuantity,
+			SellQuantity: source.SellQuantity,
 			ActualAt:     source.ActualAt,
 		})
 	}
@@ -91,7 +96,16 @@ func requestedPage(r *http.Request) (query.Page, bool) {
 		return query.Page{}, false
 	}
 
-	return query.Page{Limit: limit, Offset: offset}, true
+	var maxAge pgtype.Int4
+	if raw := r.URL.Query().Get("maxAgeSeconds"); raw != "" {
+		value, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil || value < 0 {
+			return query.Page{}, false
+		}
+		maxAge = pgtype.Int4{Int32: int32(value), Valid: true}
+	}
+
+	return query.Page{Limit: limit, Offset: offset, MaxAgeSeconds: maxAge}, true
 }
 
 // positiveQuery считывает неотрицательный параметр запроса или возвращает значение по умолчанию.

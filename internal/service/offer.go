@@ -25,7 +25,7 @@ type offerStore interface {
 
 	GetItemBySKU(ctx context.Context, sku string) (model.Item, error)
 	UpsertItem(ctx context.Context, sku string) (model.Item, error)
-	UpsertOffer(ctx context.Context, platformID uuid.UUID, itemID int64, side model.Side, price int64) (bool, error)
+	UpsertOffer(ctx context.Context, platformID uuid.UUID, itemID int64, side model.Side, price int64, quantity *int64) (bool, error)
 	DeleteOffer(ctx context.Context, platformID uuid.UUID, itemID int64, side model.Side) (bool, error)
 }
 
@@ -134,7 +134,7 @@ func (s *OfferService) applyItemChangesInTx(ctx context.Context, platformID uuid
 			continue
 		}
 
-		created, err := s.repo.UpsertOffer(ctx, platformID, item.ID, change.Side, change.Price)
+		created, err := s.repo.UpsertOffer(ctx, platformID, item.ID, change.Side, change.Price, change.Quantity)
 		if err != nil {
 			return result, err
 		}
@@ -153,7 +153,7 @@ func groupByItem(changes model.OfferChanges) (map[string][]model.OfferChange, er
 	items := make(map[string][]model.OfferChange)
 
 	for _, offer := range changes.Set {
-		change := model.OfferChange{Side: offer.Side, Price: offer.Price}
+		change := model.OfferChange{Side: offer.Side, Price: offer.Price, Quantity: offer.Quantity}
 		if err := addChange(items, offer.SKU, change); err != nil {
 			return nil, err
 		}

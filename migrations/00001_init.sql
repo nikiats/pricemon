@@ -34,6 +34,7 @@ CREATE TABLE offers (
     item_id     bigint NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     side        offer_side NOT NULL,
     price       bigint NOT NULL CHECK (price >= 0),
+    quantity    bigint NOT NULL DEFAULT 1 CHECK (quantity > 0),
     updated_at  timestamptz NOT NULL DEFAULT now(),
     UNIQUE (platform_id, item_id, side)
 );

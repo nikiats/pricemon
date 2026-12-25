@@ -8,15 +8,15 @@ RETURNING id;
 SELECT id FROM items WHERE sku = $1;
 
 -- name: GetOffer :one
-SELECT offers.price FROM offers
+SELECT offers.price, offers.quantity FROM offers
 JOIN items ON items.id = offers.item_id
 WHERE offers.platform_id = $1 AND items.sku = $2 AND offers.side = $3;
 
 -- name: UpsertOffer :one
-INSERT INTO offers (platform_id, item_id, side, price)
-VALUES ($1, $2, $3, $4)
+INSERT INTO offers (platform_id, item_id, side, price, quantity)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (platform_id, item_id, side)
-DO UPDATE SET price = EXCLUDED.price, updated_at = now()
+DO UPDATE SET price = EXCLUDED.price, quantity = EXCLUDED.quantity, updated_at = now()
 RETURNING (xmax = 0)::boolean AS created;
 
 -- name: DeleteOffer :execrows

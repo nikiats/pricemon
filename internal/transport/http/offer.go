@@ -33,15 +33,17 @@ type offerKeyBody struct {
 }
 
 type offerBody struct {
-	SKU   string `json:"sku"`
-	Side  string `json:"side"`
-	Price int64  `json:"price"`
+	SKU      string `json:"sku"`
+	Side     string `json:"side"`
+	Price    int64  `json:"price"`
+	Quantity *int64 `json:"quantity"`
 }
 
 type offerInput struct {
-	SKU   string `json:"sku"`
-	Side  string `json:"side"`
-	Price *int64 `json:"price"`
+	SKU      string `json:"sku"`
+	Side     string `json:"side"`
+	Price    *int64 `json:"price"`
+	Quantity *int64 `json:"quantity"`
 }
 
 type offerBatchResult struct {
@@ -61,7 +63,7 @@ func (h *offerHandler) Get(w http.ResponseWriter, r *http.Request) {
 		WriteAppError(w, r, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, offerBody{SKU: key.SKU, Side: string(key.Side), Price: found.Price})
+	WriteJSON(w, http.StatusOK, offerBody{SKU: key.SKU, Side: string(key.Side), Price: found.Price, Quantity: found.Quantity})
 }
 
 // Put создает или заменяет предложение предмета на площадке сборщика.
@@ -72,7 +74,8 @@ func (h *offerHandler) Put(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
-		Price *int64 `json:"price"`
+		Price    *int64 `json:"price"`
+		Quantity *int64 `json:"quantity"`
 	}
 	if !DecodeJSON(w, r, offerMaxBodyBytes, &body) {
 		return
@@ -82,7 +85,7 @@ func (h *offerHandler) Put(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusUnprocessableEntity, CodeInvalidRequest)
 		return
 	}
-	set, err := model.NewOffer(key, *body.Price)
+	set, err := model.NewOffer(key, *body.Price, body.Quantity)
 	if err != nil {
 		WriteAppError(w, r, err)
 		return
@@ -95,7 +98,7 @@ func (h *offerHandler) Put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := offerBody{SKU: key.SKU, Side: string(key.Side), Price: set.Price}
+	response := offerBody{SKU: key.SKU, Side: string(key.Side), Price: set.Price, Quantity: set.Quantity}
 	if result.Created > 0 {
 		w.Header().Set("Location", r.URL.EscapedPath())
 		WriteJSON(w, http.StatusCreated, response)
@@ -168,7 +171,7 @@ func (h *offerHandler) PostBatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		set, err := model.NewOffer(key, *item.Price)
+		set, err := model.NewOffer(key, *item.Price, item.Quantity)
 		if err != nil {
 			WriteAppError(w, r, err)
 			return

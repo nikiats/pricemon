@@ -74,6 +74,7 @@ type Offer struct {
 	Side       OfferSide
 	Price      int64
 	UpdatedAt  pgtype.Timestamptz
+	Quantity   int64
 }
 
 type Platform struct {

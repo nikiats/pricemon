@@ -22,18 +22,25 @@ SELECT
     sell_platform.name AS sell_platform_name,
     summary.buy_price,
     summary.sell_price,
+    buy_offer.quantity AS buy_quantity,
+    sell_offer.quantity AS sell_quantity,
     summary.actual_at
 FROM summary
 JOIN items ON items.id = summary.item_id
 JOIN platforms AS buy_platform ON buy_platform.id = summary.buy_platform_id
 JOIN platforms AS sell_platform ON sell_platform.id = summary.sell_platform_id
+LEFT JOIN offers AS buy_offer ON buy_offer.item_id = summary.item_id AND buy_offer.platform_id = summary.buy_platform_id AND buy_offer.side = 'sell'
+LEFT JOIN offers AS sell_offer ON sell_offer.item_id = summary.item_id AND sell_offer.platform_id = summary.sell_platform_id AND sell_offer.side = 'buy'
+WHERE ($1::integer IS NULL
+    OR summary.actual_at >= now() - $1::integer * interval '1 second')
 ORDER BY summary.profit DESC, summary.item_id
-LIMIT $2 OFFSET $1
+LIMIT $3 OFFSET $2
 `
 
 type ListDealsPageParams struct {
-	PageOffset int32
-	PageLimit  int32
+	MaxAgeSeconds pgtype.Int4
+	PageOffset    int32
+	PageLimit     int32
 }
 
 type ListDealsPageRow struct {
@@ -45,11 +52,13 @@ type ListDealsPageRow struct {
 	SellPlatformName string
 	BuyPrice         int64
 	SellPrice        int64
+	BuyQuantity      pgtype.Int8
+	SellQuantity     pgtype.Int8
 	ActualAt         pgtype.Timestamptz
 }
 
 func (q *Queries) ListDealsPage(ctx context.Context, arg ListDealsPageParams) ([]ListDealsPageRow, error) {
-	rows, err := q.db.Query(ctx, listDealsPage, arg.PageOffset, arg.PageLimit)
+	rows, err := q.db.Query(ctx, listDealsPage, arg.MaxAgeSeconds, arg.PageOffset, arg.PageLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -66,6 +75,8 @@ func (q *Queries) ListDealsPage(ctx context.Context, arg ListDealsPageParams) ([
 			&i.SellPlatformName,
 			&i.BuyPrice,
 			&i.SellPrice,
+			&i.BuyQuantity,
+			&i.SellQuantity,
 			&i.ActualAt,
 		); err != nil {
 			return nil, err

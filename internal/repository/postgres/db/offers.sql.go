@@ -55,7 +55,7 @@ func (q *Queries) GetItemBySKU(ctx context.Context, sku string) (int64, error) {
 }
 
 const getOffer = `-- name: GetOffer :one
-SELECT offers.price FROM offers
+SELECT offers.price, offers.quantity FROM offers
 JOIN items ON items.id = offers.item_id
 WHERE offers.platform_id = $1 AND items.sku = $2 AND offers.side = $3
 `
@@ -66,11 +66,16 @@ type GetOfferParams struct {
 	Side       OfferSide
 }
 
-func (q *Queries) GetOffer(ctx context.Context, arg GetOfferParams) (int64, error) {
+type GetOfferRow struct {
+	Price    int64
+	Quantity int64
+}
+
+func (q *Queries) GetOffer(ctx context.Context, arg GetOfferParams) (GetOfferRow, error) {
 	row := q.db.QueryRow(ctx, getOffer, arg.PlatformID, arg.Sku, arg.Side)
-	var price int64
-	err := row.Scan(&price)
-	return price, err
+	var i GetOfferRow
+	err := row.Scan(&i.Price, &i.Quantity)
+	return i, err
 }
 
 const listOffersOfItem = `-- name: ListOffersOfItem :many
@@ -186,10 +191,10 @@ func (q *Queries) UpsertItem(ctx context.Context, sku string) (int64, error) {
 }
 
 const upsertOffer = `-- name: UpsertOffer :one
-INSERT INTO offers (platform_id, item_id, side, price)
-VALUES ($1, $2, $3, $4)
+INSERT INTO offers (platform_id, item_id, side, price, quantity)
+VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT (platform_id, item_id, side)
-DO UPDATE SET price = EXCLUDED.price, updated_at = now()
+DO UPDATE SET price = EXCLUDED.price, quantity = EXCLUDED.quantity, updated_at = now()
 RETURNING (xmax = 0)::boolean AS created
 `
 
@@ -198,6 +203,7 @@ type UpsertOfferParams struct {
 	ItemID     int64
 	Side       OfferSide
 	Price      int64
+	Quantity   int64
 }
 
 func (q *Queries) UpsertOffer(ctx context.Context, arg UpsertOfferParams) (bool, error) {
@@ -206,6 +212,7 @@ func (q *Queries) UpsertOffer(ctx context.Context, arg UpsertOfferParams) (bool,
 		arg.ItemID,
 		arg.Side,
 		arg.Price,
+		arg.Quantity,
 	)
 	var created bool
 	err := row.Scan(&created)

@@ -20,7 +20,22 @@
 		</div>
 	</header>
 
-	<p><button type="button" id="sku-settings">Отображение SKU</button></p>
+	<div class="summary-settings">
+		<button type="button" id="sku-settings">Отображение SKU</button>
+		<form id="age-form">
+			<label for="max-age">Максимальный возраст строки, секунд</label>
+			<input id="max-age" type="number" min="0" max="2147483647" step="1" placeholder="Без ограничений">
+			<button type="submit">Применить</button>
+		</form>
+		<label for="refresh-interval" class="refresh-setting">Автообновление
+			<select id="refresh-interval">
+				<option value="0">Нет</option>
+				<option value="1">1 сек</option>
+				<option value="5">5 сек</option>
+				<option value="10">10 сек</option>
+			</select>
+		</label>
+	</div>
 	<dialog id="sku-dialog" aria-labelledby="sku-dialog-title">
 		<form id="sku-form">
 			<h2 id="sku-dialog-title">Отображение SKU</h2>
@@ -44,6 +59,7 @@
 	</div>
 	<p id="status" aria-live="polite"></p>
 	<button type="button" id="load-more" class="load-more" hidden>Показать ещё</button>
+	<div id="load-trigger" aria-hidden="true" style="height: 1px"></div>
 
 	<script src="/js/session.js"></script>
 	<script src="/js/api.js"></script>

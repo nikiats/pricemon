@@ -19,7 +19,7 @@ func (d Deal) Profit() int64 {
 }
 
 // FindBestDeal находит наиболее выгодную сделку по предложениям предмета.
-// Покупка и продажа должны происходить на разных площадках, а прибыль — быть положительной.
+// Покупка и продажа должны происходить на разных площадках.
 // Если подходящей пары нет, возвращает false.
 func FindBestDeal(item Item, offers []PlatformOffer) (Deal, bool) {
 	var best Deal
@@ -45,9 +45,6 @@ func FindBestDeal(item Item, offers []PlatformOffer) (Deal, bool) {
 			}
 			if bid.UpdatedAt.Before(deal.ActualAt) {
 				deal.ActualAt = bid.UpdatedAt
-			}
-			if deal.Profit() <= 0 {
-				continue
 			}
 			if found && deal.Profit() <= best.Profit() {
 				continue

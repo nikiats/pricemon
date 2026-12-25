@@ -5,8 +5,9 @@ import (
 )
 
 var (
-	ErrInvalidSide  = NewError(Invalid, "invalid_request", "invalid offer side")
-	ErrInvalidPrice = NewError(Invalid, "invalid_request", "invalid price")
+	ErrInvalidSide     = NewError(Invalid, "invalid_request", "invalid offer side")
+	ErrInvalidPrice    = NewError(Invalid, "invalid_request", "invalid price")
+	ErrInvalidQuantity = NewError(Invalid, "invalid_request", "invalid quantity")
 )
 
 // Side определяет сторону предложения: покупку или продажу.
@@ -36,16 +37,24 @@ type OfferKey struct {
 // Offer содержит предложение с ценой для установки на площадке.
 type Offer struct {
 	OfferKey
-	Price int64
+	Price    int64
+	Quantity *int64
 }
 
 // NewOffer создает предложение, проверяя, что цена не отрицательна.
-func NewOffer(key OfferKey, price int64) (Offer, error) {
+func NewOffer(key OfferKey, price int64, quantity *int64) (Offer, error) {
 	if price < 0 {
 		return Offer{}, ErrInvalidPrice
 	}
 
-	return Offer{OfferKey: key, Price: price}, nil
+	if quantity != nil && *quantity <= 0 {
+		return Offer{}, ErrInvalidQuantity
+	}
+	if quantity == nil {
+		defaultQuantity := int64(1)
+		quantity = &defaultQuantity
+	}
+	return Offer{OfferKey: key, Price: price, Quantity: quantity}, nil
 }
 
 // PlatformOffer содержит предложение площадки и время его обновления.
@@ -58,9 +67,10 @@ type PlatformOffer struct {
 
 // OfferChange описывает установку цены или удаление предложения предмета.
 type OfferChange struct {
-	Side   Side
-	Price  int64
-	Delete bool
+	Side     Side
+	Price    int64
+	Quantity *int64
+	Delete   bool
 }
 
 // OfferChanges содержит предложения для установки и ключи предложений для удаления.

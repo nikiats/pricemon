@@ -208,6 +208,14 @@ paths:
             format: int32
             minimum: 0
             default: 0
+        - name: maxAgeSeconds
+          in: query
+          required: false
+          description: Максимальный возраст сделки в секундах по времени более старого предложения; без параметра возраст не ограничен
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
       responses:
         '200':
           description: Список сделок
@@ -570,6 +578,14 @@ components:
       properties:
         price:
           $ref: '#/components/schemas/Price'
+        quantity:
+          $ref: '#/components/schemas/Quantity'
+    Quantity:
+      type: integer
+      format: int64
+      minimum: 1
+      nullable: true
+      description: Количество предметов по указанной цене; при отправке без количества используется 1
     OfferKey:
       type: object
       required: [sku, side]
@@ -590,6 +606,8 @@ components:
           properties:
             price:
               $ref: '#/components/schemas/Price'
+            quantity:
+              $ref: '#/components/schemas/Quantity'
     OfferBatchResult:
       type: object
       required: [created, replaced, deleted]
@@ -684,6 +702,10 @@ components:
           $ref: '#/components/schemas/Price'
         sellPrice:
           $ref: '#/components/schemas/Price'
+        buyQuantity:
+          $ref: '#/components/schemas/Quantity'
+        sellQuantity:
+          $ref: '#/components/schemas/Quantity'
         actualAt:
           type: string
           format: date-time

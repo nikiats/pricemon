@@ -16,6 +16,18 @@
 	margin-bottom: 30px;
 }
 
+.summary-settings, #age-form {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+.summary-settings { margin-bottom: 18px; }
+#max-age { width: 150px; }
+.refresh-setting { display: flex; align-items: center; gap: 8px; }
+#refresh-interval { width: auto; }
+
 #sku-dialog {
 	width: min(600px, calc(100% - 28px));
 	border: 1px solid #161616;
@@ -39,6 +51,25 @@
 }
 
 #sku-display-error:empty { display: none; }
+
+button.copy-sku {
+	margin-left: 8px;
+	padding: 3px;
+	vertical-align: middle;
+	background: transparent;
+	color: #666;
+}
+
+button.copy-sku:hover { background: #161616; color: #fff; }
+
+.copy-sku svg {
+	display: block;
+	width: 15px;
+	height: 15px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+}
 
 .platforms, .prices { white-space: nowrap; }
 
